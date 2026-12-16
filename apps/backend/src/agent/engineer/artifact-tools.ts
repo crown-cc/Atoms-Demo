@@ -6,6 +6,7 @@ import { inspectArtifact } from "../../tasks.js";
 import { checkUI } from "../../skills/index.js";
 import { artifactFilename } from "../../artifact/metadata.js";
 import { limits } from "../../config/limits.js";
+import {hydrateUploadedAssets} from "../context/attachments.js";
 
 export function applyExactPatch(html:string, edits:{before:string;after:string}[]) {
   for(const {before,after} of edits) {
@@ -26,7 +27,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
         inputSchema: z.object({ summary: z.string().describe("简洁准确的交付摘要"), html: z.string().describe("完整单文件 HTML，避免无关功能和重复代码"), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 或 Markdown 文档用 docx（均提供 Markdown 导出），普通交互网页用 html。未要求改变格式的修改可省略。") }),
         execute: async ({ html, summary,format }) => commit(html, summary,format),
       });
-  function commit(html:string, summary:string, requested?:ArtifactFormat) {
+  async function commit(html:string, summary:string, requested?:ArtifactFormat) {
           const format=p.task?.id==="slides"?"pptx":p.task?.id==="document"?"docx":requested??base?.format??"html";
           const task=format==="pptx"?{id:"slides" as const,name:"幻灯片"}:format==="docx"?{id:"document" as const,name:"文档表格"}:p.task;
           if (p.question || p.candidate) return "结束";
@@ -47,7 +48,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
               p.history.filter(m=>m.role==="user").map(m=>m.text).join("\n"),
               step,
             );
-            p.candidate = { ...page, format, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
+            p.candidate = { ...page, assets:await hydrateUploadedAssets(p,page.assets), format, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
             failedDraft=undefined;
             delete p.failedDraft;
             step("网页结构与脚本语法通过检查 · "+(Buffer.byteLength(page.html)/1024).toFixed(1)+" KiB");
@@ -75,7 +76,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
     execute:async ({summary,edits})=>{
       const source=failedDraft??base;
       if(!source || p.question || p.candidate) return "没有可修改的基准版本";
-      try{return commit(applyExactPatch(source.html,edits),summary,source.format)}
+      try{return await commit(applyExactPatch(source.html,edits),summary,source.format)}
       catch(e){failure=e instanceof Error?e.message:"补丁失败";writes++;return failure}
     }
   });

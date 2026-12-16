@@ -22,7 +22,7 @@ import {
   Square,
   ArrowUpRight,
 } from "lucide-react";
-import type { Task, Project, Model, Effort, Activity } from "@atoms/contracts";
+import type { Task, Project, Model, Effort, Activity, AttachmentRef } from "@atoms/contracts";
 import {
   responseFor,
   type Answers,
@@ -79,8 +79,8 @@ export default function Home() {
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();
   const [answers, change] = useState<Answers>({});
-  const [files,setFiles]=useState<{name:string;content:string}[]>([]);
-  const [readingFiles,setReadingFiles]=useState(false);
+  const [files,setFiles]=useState<File[]>([]);
+  const readingFiles=false;
   const fileInput=useRef<HTMLInputElement>(null);
 
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("preview");
@@ -299,7 +299,7 @@ export default function Home() {
     ok?: boolean,
     issue?: string,
     message = text,
-    attachments:typeof files=[],
+    attachments:AttachmentRef[]=[],
   ) {
     const isCurrent = () => selected.current === project.id;
     const actionKey = kind === "cancel" ? undefined : project.id;
@@ -314,7 +314,7 @@ export default function Home() {
         issue,
         baseIndex: project.baseIndex,
         text: message,
-        ...(kind==="send"&&attachments.length?{attachments}:{}),
+        ...(kind==="send"&&attachments.length?{attachments:attachments.map(f=>({id:f.id}))}:{}),
       });
       if (draftKey && isCurrent()) {
         try {
@@ -424,42 +424,43 @@ export default function Home() {
         project,
         ...old.filter((item) => item.id !== project.id),
       ]);
+      markPending(project.id,true);
+      const uploaded:AttachmentRef[]=[];
+      try{
+        for(const file of files){
+          if(selected.current!==project.id)throw Error("已切换对话，附件发送已停止");
+          const response=await fetch("/api/projects/"+project.id+"/attachments",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-File-Name":encodeURIComponent(file.name)},body:file});
+          if(!response.ok){const detail=await response.json().catch(()=>({}));throw Error(typeof detail.message==="string"?detail.message:"上传失败（HTTP "+response.status+"）");}
+          uploaded.push(await response.json());
+        }
+      }catch(e){markPending(project.id,false);updateProject(project);throw e;}
       updateProject({
         ...project,
         status: "running",
         steps: [],
         activity: [],
-        history: [...project.history, { text: message, role: "user", ...(files.length?{attachments:files}:{}) }],
+        history: [...project.history, { text: message, role: "user", ...(uploaded.length?{attachments:uploaded}:{}) }],
       });
       setActivityId(undefined);
       if(!project.versions.length)setWorkspaceMode("activity");
-      await act(project, "send", undefined, undefined, message, files);
-    } catch {
-      warn("无法连接服务");
+      await act(project, "send", undefined, undefined, message, uploaded);
+    } catch(e) {
+      warn(e instanceof Error?e.message:"无法连接服务");
     } finally {
       markPending(origin, false);
     }
   }
   const running = busy || p?.status === "running";
-  async function addFiles(selectedFiles:FileList|null){
-    if(!selectedFiles||!selectedFiles.length)return;
-    const projectId=selected.current;setReadingFiles(true);
-    try {
-      const added=[] as typeof files;
-      for(const file of Array.from(selectedFiles)){
-        if(!/\\.(txt|md|csv|json)$/i.test(file.name)||file.size>48*1024||file.name.length>180)throw Error("仅支持小型 UTF-8 TXT、MD、CSV、JSON 附件");
-        const content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-        if(!content||content.includes("\\u0000"))throw Error("文件为空或不是 UTF-8 文本");
-        added.push({name:file.name,content});
-      }
-      const next=[...files,...added];
-      if(next.length>3||new Blob([JSON.stringify(next)]).size>48*1024)throw Error("每轮最多 3 个文本附件，合计不超过 48 KiB");
-      if(selected.current===projectId){setFiles(next);warn("");}
-    }catch(e){if(selected.current===projectId)warn(e instanceof Error?e.message:"附件读取失败");}finally{setReadingFiles(false);if(fileInput.current)fileInput.current.value="";}
+  function addFiles(selectedFiles:FileList|null){
+    if(!selectedFiles?.length)return;
+    const selected=Array.from(selectedFiles);
+    if(selected.some(f=>!/\.(txt|md|csv|tsv|json|log|pdf|docx?|pptx?|xlsx|png|jpe?g|webp|gif)$/i.test(f.name)||!f.size)){warn("请选择支持的非空文件");return;}
+    setFiles(old=>[...old,...selected]);warn("");
+    if(fileInput.current)fileInput.current.value="";
   }
   const box = (
     <div className="box">
-      <input ref={fileInput} type="file" hidden multiple accept=".txt,.md,.csv,.json" onChange={e=>void addFiles(e.currentTarget.files)}/>
+      <input ref={fileInput} type="file" hidden multiple accept=".txt,.md,.csv,.tsv,.json,.log,.pdf,.doc,.docx,.ppt,.pptx,.xlsx,.png,.jpg,.jpeg,.webp,.gif" onChange={e=>void addFiles(e.currentTarget.files)}/>
       {!!files.length&&<div className="attachedFiles">{files.map((f,i)=><span key={i}><Paperclip size={13}/>{f.name}<button type="button" aria-label={"移除 "+f.name} disabled={running} onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}><X size={13}/></button></span>)}</div>}
       <textarea
         ref={area}
@@ -480,7 +481,7 @@ export default function Home() {
         }
       />
       <footer>
-        <button type="button" className="pick" aria-label="添加文本附件" title="添加 TXT、MD、CSV、JSON" disabled={running||readingFiles} onClick={()=>fileInput.current?.click()}><Paperclip size={17}/></button>
+        <button type="button" className="pick" aria-label="添加文件和图片" title="添加文件和图片（PDF/Office 或图片文字按需解析，可能发送至配置的 OCR 服务）" disabled={running||readingFiles} onClick={()=>fileInput.current?.click()}><Paperclip size={17}/></button>
         <button
           className="pick"
           disabled={busy}

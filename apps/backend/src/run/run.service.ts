@@ -8,7 +8,8 @@ import { owner, read, save } from "../project/project.repository.js";
 import { reserveRun } from "./budget.js";
 import { limits as policyLimits } from "../config/limits.js";
 import type { Activity } from "@atoms/contracts";
-import {parseAttachments} from "../agent/context/attachments.js";
+import {resolveAttachments} from "../agent/context/attachments.js";
+import type {MessageAttachment} from "@atoms/contracts";
 
 export const live = new Map<string, Project>();
 export const active = new Map<string, AbortController>();
@@ -79,8 +80,8 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       .max(policy.promptLength)
       .safeParse(repair ? "repair" : b.text);
     if (!text.success) throw new BadRequestException();
-    let attachments:ReturnType<typeof parseAttachments>=[];
-    if(!repair){try{attachments=parseAttachments(b.attachments)}catch{throw new BadRequestException("仅支持最多 3 个 UTF-8 TXT、MD、CSV、JSON 文本附件，合计 JSON 体积不超过 48 KiB")}}
+    let attachments:MessageAttachment[]=[];
+    if(!repair){try{attachments=await resolveAttachments(p.id,b.attachments)}catch{throw new BadRequestException("附件不存在、格式无效或不属于当前项目")}}
     const options = z
       .object({
         model: z.enum(["deepseek-flash", "deepseek-v4-pro"]).optional(),

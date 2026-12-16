@@ -50,6 +50,9 @@ importers:
       dotenv:
         specifier: latest
         version: 18.0.10
+      jszip:
+        specifier: 3.10.2
+        version: 3.10.2
       parse5:
         specifier: '8'
         version: 8.1.1

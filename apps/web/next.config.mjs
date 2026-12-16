@@ -1,6 +1,7 @@
 export default {
   output: "standalone",
   devIndicators: false,
+  experimental: {proxyClientMaxBodySize:"100mb"},
   async rewrites() {
     return [
       {

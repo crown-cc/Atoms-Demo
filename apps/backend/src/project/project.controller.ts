@@ -14,6 +14,7 @@ import { attachment, filenameFor } from "../artifact/metadata.js";
 import { db } from "../db.js";
 import { owner, read, save } from "./project.repository.js";
 import { runAction, live, active } from "../run/run.service.js";
+import {uploadAttachment,getAttachment,attachmentBytes,cleanupProjectFiles} from "../attachment/storage.js";
 @Controller("api")
 export class ProjectController {
   @Get("health") async health() {
@@ -115,6 +116,20 @@ export class ProjectController {
       })
       .send(await wordDocument(v.html));
   }
+  @Post("projects/:id/attachments")
+  async upload(@Req() req:Request,@Param("id") id:string){
+    await read(id,owner(req));
+    if(!req.is("application/octet-stream"))throw new BadRequestException("请使用二进制附件上传");
+    let name:string;
+    try{name=decodeURIComponent(String(req.headers["x-file-name"]??""));}catch{throw new BadRequestException("无效文件名");}
+    return uploadAttachment(id,name,req);
+  }
+  @Get("projects/:id/attachments/:file")
+  async original(@Req() req:Request,@Res() res:Response,@Param("id") id:string,@Param("file") file:string){
+    await read(id,owner(req));
+    const row=await getAttachment(id,file);if(!row)throw new NotFoundException();
+    res.set({"Content-Type":"application/octet-stream","Content-Disposition":attachment(row.name),"X-Content-Type-Options":"nosniff"}).send(await attachmentBytes(row));
+  }
   @Post("projects/:id/organize")
   async organizeProject(@Req() req:Request,@Param("id") id:string,@Body() body:unknown) {
     const key=owner(req);
@@ -139,11 +154,13 @@ export class ProjectController {
     const project=await read(id,key);
     if(active.has(id) || project.status==="waiting_preview")
       throw new ConflictException("请先停止当前任务，再删除对话");
+    const cleanup=await cleanupProjectFiles(id);
     const rows=await db.query(
       "WITH removed AS (DELETE FROM atoms_projects WHERE id=$1 AND owner=$2 AND (body->>'run') IS NOT DISTINCT FROM $3 RETURNING id) SELECT id FROM removed",
       [id,key,project.run??null],
     );
     if(!rows.length)throw new ConflictException("对话已更新，请刷新后重试");
+    await cleanup();
     return {ok:true};
   }
   @Post("projects") async create(@Req() req: Request, @Body() body: any) {

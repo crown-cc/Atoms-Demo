@@ -37,6 +37,8 @@ export type Model = "deepseek-flash" | "deepseek-v4-pro";
 export type Effort = "off" | "low" | "high" | "max";
 export type ProductPlan = { goal:string; features:string[]; design:string; acceptance:string[] };
 export type FailedDraft = { version:Version; issue:string; failedAt:string };
+export type AttachmentRef = {id:string;name:string;mime:string;size:number};
+export type MessageAttachment = AttachmentRef | {name:string;content:string};
 export type Project = {
   plan?: ProductPlan;
   pinned?: boolean;
@@ -45,7 +47,7 @@ export type Project = {
   effort?: Effort;
   id: string;
   title: string;
-  history: { role: string; text: string; attachments?: { name: string; content: string }[]; activity?: Activity[]; version?: number }[];
+  history: { role: string; text: string; attachments?: MessageAttachment[]; activity?: Activity[]; version?: number }[];
   activity?: Activity[];
   versions: Version[];
   question?: string;

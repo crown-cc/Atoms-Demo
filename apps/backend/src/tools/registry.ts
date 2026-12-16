@@ -29,7 +29,7 @@ export function createEngineerTools(p:Project,base:Project["candidate"],assets:A
   askUser:clarificationTool(p,repair),
   searchWeb:research.searchWeb,searchImages:research.searchImages,
   generateHtml:artifact.generateHtml,patchHtml:artifact.patchHtml,
-  readAttachment:readAttachmentTool(p),
+  readAttachment:readAttachmentTool(p,signal),
   ...createUtilityTools(),
  };
  type Name=keyof typeof tools;
