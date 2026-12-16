@@ -1,0 +1,34 @@
+{
+  "general": {
+    "Product Type": "SaaS (General)",
+    "Primary": "#2563EB",
+    "On Primary": "#FFFFFF",
+    "Background": "#F8FAFC",
+    "Foreground": "#1E293B",
+    "Border": "#E2E8F0"
+  },
+  "tasks": {
+    "Product Type": "Productivity Tool",
+    "Primary": "#0D9488",
+    "On Primary": "#000000",
+    "Background": "#F0FDFA",
+    "Foreground": "#134E4A",
+    "Border": "#99F6E4"
+  },
+  "product": {
+    "Product Type": "Luxury/Premium Brand",
+    "Primary": "#1C1917",
+    "On Primary": "#FFFFFF",
+    "Background": "#FAFAF9",
+    "Foreground": "#0C0A09",
+    "Border": "#D6D3D1"
+  },
+  "travel": {
+    "Product Type": "Travel/Tourism Agency",
+    "Primary": "#0EA5E9",
+    "On Primary": "#0F172A",
+    "Background": "#F0F9FF",
+    "Foreground": "#0C4A6E",
+    "Border": "#BAE6FD"
+  }
+}

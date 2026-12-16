@@ -1,0 +1,5 @@
+{
+  "name": "@atoms/contracts",
+  "private": true,
+  "types": "index.ts"
+}

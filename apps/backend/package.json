@@ -1,0 +1,29 @@
+{
+  "name": "@atoms/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc",
+    "type-check": "tsc --noEmit",
+    "migration:run": "tsx src/migrate.ts"
+  },
+  "dependencies": {
+    "@atoms/contracts": "workspace:*",
+    "@nestjs/core": "11",
+    "@nestjs/common": "11",
+    "@nestjs/platform-express": "11",
+    "reflect-metadata": "latest",
+    "rxjs": "7",
+    "typeorm": "0.3",
+    "pg": "8",
+    "ai": "7",
+    "@ai-sdk/deepseek": "latest",
+    "zod": "4",
+    "dotenv": "latest",
+    "tsx": "4",
+    "@types/express": "5",
+    "parse5": "8",
+    "acorn": "8"
+  }
+}

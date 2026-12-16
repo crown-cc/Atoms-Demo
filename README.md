@@ -1,1 +1,39 @@
-# Atoms-Demo
+# Forma · Atoms Demo
+
+使用 Next.js 工作台、NestJS API 和 PostgreSQL 持久化项目。工作台通过 SSE 接收 Agent 步骤，预览在受限 iframe 运行。首页的本地清单是独立示例，真实创建请求需要 DeepSeek。
+
+## 本地开发
+
+使用 Node 22.14.0、pnpm 10.15.0 和独立 PostgreSQL 数据库。
+
+1. 在根目录执行 `pnpm install`。首次安装用 `createdb atoms_demo_local` 建库。
+2. 若尚未配置，将 apps/backend/.env.example 复制为同目录的 .env。按实际环境设置 DATABASE_URL、DEEPSEEK_API_KEY、SEARCH_PROVIDER=bocha、SEARCH_URL 和 SEARCH_API_KEY，密钥仅留在后端。默认使用 deepseek-flash。
+3. 执行 `pnpm --filter @atoms/backend migration:run`，再执行 `pnpm dev`。浏览器打开 http://localhost:4000 ，本地 API 端口 3090。
+4. 从任务清单开始，生成后新增任务，刷新，再要求增加筛选。旅行攻略可测试澄清和检索。
+
+## 验证
+
+- `pnpm type-check`、`pnpm build`
+- `pnpm --filter @atoms/backend exec tsx --test test/agent.test.ts` 使用模拟响应。
+- 先构建并迁移专用测试库，再在 apps/backend 下设置测试 DATABASE_URL 并执行 `node test/flow.mjs`。它会启动临时模拟模型和 API，向测试库写入匿名项目。
+
+## 部署
+
+使用独立主机与已解析域名。将服务端密钥和独立的 Supabase PostgreSQL 连接写入服务器 apps/backend/.env，保持 PORT=3090。根目录执行以下命令，先替换示例域名。
+
+```sh
+export DOMAIN=demo.example.com
+docker compose -f deploy/compose.yml build
+docker compose -f deploy/compose.yml run --rm api node dist/migrate.js
+docker compose -f deploy/compose.yml up -d
+```
+
+上线前验证 HTTPS、/api/health、费用上限及匿名用户隔离。当前以单实例运行，任务和历史版本存为每项目一条 JSONB 快照，应用数据保存在浏览器。长历史会增加传输成本。尚无分布式限流、后台续跑、自动回滚和独立预览域。设计与测试案例见 [开发说明](docs/Atoms-Demo-技术设计.md)。
+
+### 生成技能和自动修复
+
+后端在 `apps/backend/src/skills/index.ts` 注册技能。页面生成和修改时，`skillsFor` 按用户历史选择设计建议并注入模型上下文，生成后使用同一组技能逐节点检查 HTML。新增技能可注册 instructions 和可选的 check，无须修改模型工具。部署时保留与 dist 同级的 skills 目录。
+
+UI 规则在 `apps/backend/skills/ui/SKILL.md`。配色摘自 [UI UX Pro Max colors.csv](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/src/ui-ux-pro-max/data/colors.csv) 第 1、16、33、37 号方案，保留同目录 MIT LICENSE。运行时仅读本地数据，没有下载或执行第三方脚本。用户指定的设计优先。
+
+静态检查失败最多回传两次，在单轮八步限制内重新生成。浏览器检查脚本初始化和检索图片加载，失败时把草稿与错误类别交回 Agent，最多追加一次修复。再次失败不发布，不增加虚假用户消息。图片内容匹配依赖搜索元数据，无法保证识别图片内的广告。

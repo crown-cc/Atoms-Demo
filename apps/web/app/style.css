@@ -1,0 +1,432 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 15px/1.55 system-ui;
+  color: #202020;
+}
+button,
+a,
+input,
+textarea,
+select {
+  color: inherit;
+  background: none;
+  font: inherit;
+  border: 0;
+  text-decoration: none;
+}
+button,
+a,
+select {
+  cursor: pointer;
+}
+button,
+a,
+.row,
+footer,
+header,
+nav,
+section,
+label,
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+button,
+a,
+label {
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 14px;
+}
+button:hover,
+a:hover,
+.on,
+label:focus-within {
+  background: #ededed;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+svg {
+  flex: none;
+  stroke-width: 1.8;
+}
+small {
+  display: block;
+  color: #777;
+  font-size: 13px;
+}
+.shell {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+}
+.body {
+  flex: 1;
+  min-width: 0;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 255px;
+  background: #f8f8f8;
+  padding: 0 10px;
+  border-right: 1px solid #eee;
+}
+.row,
+header {
+  height: 62px;
+  flex: none;
+}
+.row {
+  justify-content: space-between;
+}
+.brand,
+header span {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+aside input {
+  outline: none;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+input::placeholder {
+  color: #242424;
+}
+aside small {
+  margin: 23px 10px 6px;
+}
+.list {
+  overflow: auto;
+  flex: 1;
+}
+.list button {
+  width: 100%;
+}
+.list span,
+header span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.profile {
+  font-size: 14px;
+  padding: 14px 8px;
+  border-top: 1px solid #e9e9e9;
+}
+.profile b {
+  background: #28796e;
+  color: white;
+  border-radius: 100%;
+  width: 32px;
+  line-height: 32px;
+  text-align: center;
+  font-weight: 500;
+}
+header {
+  padding: 0 16px;
+  gap: 3px;
+}
+header span {
+  margin-left: 8px;
+}
+.expanded header span:first-child {
+  color: #585858;
+}
+.switch,
+.shade {
+  display: none;
+}
+main {
+  height: calc(100% - 62px);
+  display: grid;
+  place-items: center;
+}
+.hero {
+  width: min(740px, 92%);
+  min-width: 0;
+  margin-bottom: 14vh;
+}
+h1 {
+  font-size: 30px;
+  text-align: center;
+  font-weight: 550;
+  margin: 0 0 26px;
+  letter-spacing: -1px;
+}
+.box {
+  background: white;
+  padding: 16px 12px 10px;
+  border: 1px solid #dedede;
+  border-radius: 26px;
+  box-shadow:
+    0 3px 14px #0000000c,
+    0 1px 3px #0001;
+}
+.box:focus-within {
+  border-color: #bbb;
+}
+textarea {
+  width: 100%;
+  resize: none;
+  outline: none;
+  height: 58px;
+  padding: 0 9px;
+  font-size: 16px;
+}
+footer {
+  position: relative;
+  gap: 2px;
+}
+.pick {
+  border-radius: 24px;
+  padding: 8px;
+  font-size: 13px;
+  gap: 5px;
+  color: #525252;
+}
+.chosen {
+  color: #135dd6;
+  background: #edf6ff;
+}
+.go,
+.go:hover {
+  margin-left: auto;
+  background: #151515;
+  color: white;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  justify-content: center;
+}
+.go:disabled {
+  background: #bbb;
+}
+.menu {
+  background: white;
+  position: absolute;
+  bottom: 46px;
+  left: 0;
+  width: 255px;
+  max-width: 100%;
+  z-index: 6;
+  padding: 7px;
+  border: 1px solid #eee;
+  box-shadow: 0 5px 25px #0002;
+  border-radius: 17px;
+}
+.menu > small {
+  padding: 7px 10px;
+}
+.menu button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+}
+.dismiss,
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}
+section {
+  justify-content: center;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+section button {
+  border: 1px solid #e4e4e4;
+  border-radius: 30px;
+  color: #555;
+  padding: 9px 15px;
+  gap: 7px;
+}
+section button svg {
+  color: #19876b;
+}
+section button:nth-child(2) svg {
+  color: #8962bf;
+}
+section button:last-child svg {
+  color: #c07821;
+}
+article {
+  height: calc(100% - 62px);
+  display: grid;
+  grid-template-columns: minmax(350px, 37%) 1fr;
+  gap: 14px;
+  padding: 0 16px 16px;
+}
+.chat,
+.work,
+.overlay > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.messages,
+pre {
+  overflow: auto;
+  flex: 1;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.messages p {
+  white-space: pre-wrap;
+}
+.user {
+  background: #f3f3f3;
+  border-radius: 20px;
+  margin-left: auto;
+  width: fit-content;
+  max-width: 88%;
+  padding: 11px 17px;
+}
+.messages small {
+  padding: 6px 0;
+}
+.work,
+.overlay > div {
+  border: 1px solid #ddd;
+  border-radius: 16px;
+  overflow: hidden;
+  background: white;
+}
+nav {
+  padding: 8px;
+  border-bottom: 1px solid #eee;
+  gap: 2px;
+}
+nav select,
+.overlay button {
+  margin-left: auto;
+}
+.view,
+iframe {
+  border: none;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.work > div:not(.view) {
+  overflow: auto;
+  padding: 10px;
+}
+.work a {
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+center {
+  margin: auto;
+  color: #888;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0005;
+  z-index: 10;
+}
+.overlay > div {
+  width: min(700px, 94vw);
+  height: 80vh;
+}
+strong {
+  position: fixed;
+  top: 14px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  background: #fff1ec;
+  padding-left: 12px;
+  z-index: 9;
+}
+@media (max-width: 900px) {
+  aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 8;
+  }
+  .shade {
+    display: block;
+    background: #0004;
+    z-index: 7;
+  }
+}
+@media (max-width: 740px) {
+  .switch {
+    display: flex;
+    margin-left: auto;
+    flex: none;
+    background: #eee;
+  }
+  article {
+    grid-template-columns: 100%;
+    padding: 0 8px 10px;
+  }
+  .mobile .chat,
+  .shell:not(.mobile) .work {
+    display: none;
+  }
+  .work:has(iframe[hidden]) {
+    display: flex !important;
+    position: fixed;
+    left: -200vw;
+    width: 100vw;
+    height: 80vh;
+  }
+  h1 {
+    font-size: 25px;
+  }
+  .hero {
+    width: 94vw;
+  }
+  section {
+    gap: 5px;
+  }
+  section button {
+    font-size: 12px;
+    padding: 8px;
+    gap: 4px;
+  }
+  .pick {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .pick svg:first-child {
+    display: none;
+  }
+  header span {
+    font-size: 16px;
+  }
+  .menu {
+    max-height: 40vh;
+    overflow: auto;
+  }
+}
+
+.view {
+  position: relative;
+}
+.saved {
+  position: absolute;
+  bottom: 5px;
+  right: 10px;
+  pointer-events: none;
+  background: #fffe;
+  padding: 2px 8px;
+  border-radius: 9px;
+  font-size: 11px;
+}

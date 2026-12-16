@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+.env*
+!.env.example
+.DS_Store
+ROOT*.md
+*.tsbuildinfo
+
+/docs/ROOT 全栈岗位笔试——黄瞻程.md

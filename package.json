@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:web": "pnpm --filter @atoms/web dev",
+    "dev:backend": "pnpm --filter @atoms/backend dev",
+    "build": "pnpm -r build",
+    "type-check": "pnpm -r type-check"
+  },
+  "devDependencies": {
+    "prettier": "3",
+    "typescript": "5",
+    "@types/node": "22"
+  }
+}
