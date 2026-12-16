@@ -47,3 +47,16 @@ test("explicit document and slide tasks load only their format-specific baseline
  assert.match(document.instructions,/DOCX 导出器/);
  assert.deepEqual(skillsFor(project).names,["UI"]);
 });
+
+test("office tasks use bundled format guidance without a separate skill tool call",()=>{
+ const doc={...project,task:{id:"document" as const,name:"文档表格"}};
+ const slide={...project,task:{id:"slides" as const,name:"幻灯片"}};
+ const active=(p:Project)=>createEngineerTools(p,undefined,[],new AbortController().signal,()=>{},undefined,false).activeTools(0);
+ for(const task of [doc,slide]) {
+   assert.ok(active(task).includes("generateHtml"));
+   assert.ok(active(task).includes("searchWeb"));
+   assert.ok(!active(task).includes("loadSkill"));
+ }
+ assert.ok(!active(doc).includes("getIcons"));
+ assert.ok(active(slide).includes("getIcons"));
+});

@@ -10,7 +10,6 @@ export const limits=()=>{
     maxSteps,
     maxSearches:Math.min(positiveInt("AGENT_MAX_SEARCH_CALLS",4,20),Math.max(0,maxSteps-1)),
     maxWrites:positiveInt("AGENT_MAX_WRITE_ATTEMPTS",3,8),
-    generationTimeout:positiveInt("AGENT_TIMEOUT_MS",210000,900000),
     searchTimeout:positiveInt("SEARCH_TIMEOUT_MS",9000,60000),
     searchCandidates:positiveInt("SEARCH_CANDIDATE_LIMIT",20,50),
     searchResults:positiveInt("SEARCH_RESULT_LIMIT",5,20),

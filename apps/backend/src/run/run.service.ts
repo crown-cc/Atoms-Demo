@@ -127,6 +127,11 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       if (!res.destroyed && !res.writableEnded) res.write("data: " + JSON.stringify({runId:p.run,...data}) + "\n\n");
     };
     const timer = setInterval(() => { if (!res.destroyed && !res.writableEnded) res.write(": ping\n\n"); }, 10000);
+    const signal = ac.signal;
+    const abortRun = () => rejectAbort(signal.reason);
+    let rejectAbort!: (reason: unknown) => void;
+    const untilAborted = new Promise<never>((_, reject) => { rejectAbort = reject; });
+    signal.addEventListener("abort", abortRun, {once:true});
     try {
       send({ run: p.run });
       if (repair) {
@@ -134,25 +139,36 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
         p.steps.push(text);
         send({ text });
       }
-      await build(
+      await Promise.race([untilAborted, build(
         p,
-        AbortSignal.any([ac.signal, AbortSignal.timeout(policy.generationTimeout)]),
+        signal,
         (text) => {
+          if (signal.aborted) return;
           p.steps.push(text);
           send({ text });
         },
         repair,
         (patch) => {
+          if (signal.aborted) return;
           p.progress = { ...p.progress, ...patch };
           send({ patch });
         },
         activity=>{
+          if (signal.aborted) return;
           const events=p.activity??=[];
           const index=events.findIndex(a=>a.id===activity.id);
-          if(index<0) events.push(activity);else events[index]=activity;
+          if(index<0) events.push(activity);else events[index]={...events[index],...activity};
           send({activity});
         },
-      );
+        (id,text)=>{
+          if (signal.aborted) return;
+          const activity=p.activity?.find(item=>item.id===id);
+          if (!activity) return;
+          activity.reasoningText=(activity.reasoningText??"")+text;
+          send({reasoningPreview:{id,text}});
+        },
+      )]);
+      signal.throwIfAborted();
       p.status = p.question ? "waiting_input" : "waiting_preview";
       if(p.candidate){const event:Activity={id:p.run+":runtime:preview",role:"runtime",tool:"preview",status:"running",startedAt:new Date().toISOString(),input:{filename:p.candidate.filename}};(p.activity??=[]).push(event);send({activity:event});}
       if (p.question) { p.history.push({ role: "assistant", text: p.question, activity:p.activity?.slice() }); delete p.activity; }
@@ -169,6 +185,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
               : "模型服务未配置，请检查服务端设置";
       archiveFailure(p,p.status);
     } finally {
+      signal.removeEventListener("abort", abortRun);
       clearInterval(timer);
       delete p.progress;
       try {

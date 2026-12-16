@@ -52,3 +52,38 @@ test("public task notes stream independently of private reasoning",()=>{
  assert.equal(events.filter(e=>e.tool==="modelNote").at(-1)?.result,"先整理内容与版式。");
  assert.doesNotMatch(JSON.stringify(events),/PRIVATE/);
 });
+
+test("round includes provider wait while execution excludes streamed arguments",()=>{
+ let now=1000;
+ const events:Activity[]=[];
+ const trace=activityTracker("engineer",a=>events.push(a),()=>now);
+ trace.timing.onStepStart();
+ now+=900;
+ trace.consume({type:"start-step"});
+ trace.consume({type:"tool-input-start",id:"a",toolName:"generateHtml"});
+ now+=4000;
+ const toolCall={toolCallId:"a",toolName:"generateHtml"};
+ trace.consume({type:"tool-call",...toolCall});
+ trace.timing.onToolExecutionStart({toolCall});
+ now+=13;
+ trace.timing.onToolExecutionEnd({toolCall});
+ now+=5;
+ trace.consume({type:"tool-result",...toolCall});
+ assert.equal(events.at(-1)?.durationMs,13);
+ trace.consume({type:"finish-step"});
+ assert.equal(events.at(-1)?.durationMs,4918);
+ assert.equal((events.at(-1)?.result as {firstOutputMs:number}).firstOutputMs,900);
+});
+
+test("search failures show public reasons and omit raw SDK errors",()=>{
+ const events:Activity[]=[];
+ const trace=activityTracker("engineer",activity=>events.push(activity));
+ for(const [id,type] of [["a","tool-result"],["b","tool-error"]]) {
+   trace.consume({type:"tool-call",toolCallId:id,toolName:"searchWeb",input:{query:" test "}});
+   trace.consume({type,toolCallId:id,toolName:"searchWeb",output:"检索失败 · 服务限流",error:Error("PRIVATE PROVIDER ERROR")});
+   assert.equal(events.at(-1)?.status,"failed");
+   assert.equal(typeof events.at(-1)?.result,"string");
+ }
+ assert.equal(events[1]?.result,"检索失败 · 服务限流");
+ assert.doesNotMatch(JSON.stringify(events),/PRIVATE PROVIDER ERROR/);
+});

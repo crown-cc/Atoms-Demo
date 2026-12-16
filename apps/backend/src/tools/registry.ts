@@ -21,6 +21,7 @@ export function capabilities(){return {tools:toolCatalog,skills:skillCatalog};}
 export function createEngineerTools(p:Project,base:Project["candidate"],assets:Asset[],signal:AbortSignal,step:(s:string)=>void,update:((patch:Progress)=>void)|undefined,repair:boolean) {
  const policy=limits();
  const research=createResearchTools(assets,signal,step,update);
+ const office=p.task?.id==="document" || p.task?.id==="slides";
  const artifact=createArtifactTools(p,base,assets,step);
  const tools={
   askUser:clarificationTool(p,repair),
@@ -35,7 +36,11 @@ export function createEngineerTools(p:Project,base:Project["candidate"],assets:A
   if(repair||artifact.writes>0||stepNumber>=Math.max(0,policy.maxSteps-policy.maxWrites))return names;
   if(base||p.history.filter(m=>m.role==="assistant").length<2)names.push("askUser");
   if(research.searches<policy.maxSearches)names.push("searchWeb","searchImages");
-  names.push("loadSkill","getCurrentTime","getIcons");
+  else if(research.hasCachedPhotosToInspect)names.push("searchImages");
+  // Office tasks already receive their format guide automatically.
+  if(!office) names.push("loadSkill");
+  names.push("getCurrentTime");
+  if(p.task?.id!=="document") names.push("getIcons");
   return names;
  }
  return {tools,activeTools,get writes(){return artifact.writes},get failure(){return artifact.failure}};

@@ -1,6 +1,7 @@
 import {randomUUID} from "node:crypto";
 import type { Activity } from "@atoms/contracts";
 
+export type ReasoningPreviewSink = (id: string, text: string) => void;
 export type ActivitySink = (event: Activity) => void;
 type Chunk = {type:string;id?:string;toolCallId?:string;toolName?:string;input?:unknown;output?:unknown;error?:unknown;finishReason?:unknown;usage?:unknown;text?:unknown;delta?:unknown};
 
@@ -27,19 +28,37 @@ function publicResult(tool:string,value:unknown) {
  if(tool==="getCurrentTime"){const v=data(value);return {iso:safeText(v.iso),timeZone:safeText(v.timeZone),date:safeText(v.date),time:safeText(v.time)};}
  return safeText(value,800);
 }
-export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=>Date.now(),runId:string=randomUUID()) {
+export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=>Date.now(),runId:string=randomUUID(),preview?:ReasoningPreviewSink) {
  const prefix=runId+":"+role+":";
  const calls=new Map<string,Activity>();
+ // SDK start-step arrives with the first stream chunk. Keep request and
+ // execution clocks separate from streamed tool argument assembly.
+ const starts:number[]=[];
+ const execution=new Map<string,{start:number;end?:number}>();
+ type ToolEvent={toolCall:{toolCallId:string}};
+ const timing={
+   onStepStart(){starts.push(now());},
+   onToolExecutionStart({toolCall}:ToolEvent){execution.set(toolCall.toolCallId,{start:now()});},
+   onToolExecutionEnd({toolCall}:ToolEvent){
+     const clock=execution.get(toolCall.toolCallId);
+     if(clock)clock.end=now();
+   },
+ };
  function emit(a:Activity){calls.set(a.id,a);sink?.({...a});}
  let round=0, roundKey:string|undefined;
  let reasoningKey:string|undefined, firstOutput:number|undefined, lastTick=0, deltas=0;
  let noteKey:string|undefined,note="",noteCount=0,noteTick=0;
  function finishNote(){if(!noteKey)return;const a=calls.get(noteKey);if(a?.status==="running")emit({...a,status:"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),result:note});noteKey=undefined;note="";}
- function finishReasoning(){if(!reasoningKey)return;const a=calls.get(reasoningKey);if(a?.status==="running")emit({...a,status:"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),summary:"模型推理阶段结束"});reasoningKey=undefined;}
+ let previewBuffer="", previewTick=0;
+ function flushPreview(){
+   if(reasoningKey && previewBuffer)preview?.(reasoningKey,previewBuffer);
+   previewBuffer="";
+ }
+ function finishReasoning(){if(!reasoningKey)return;flushPreview();previewTick=0;const a=calls.get(reasoningKey);if(a?.status==="running")emit({...a,status:"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),summary:"模型推理阶段结束"});reasoningKey=undefined;}
  function consume(part:Chunk) {
   if(part.type==="start-step") {
     roundKey=prefix+"step:"+(++round);firstOutput=undefined;deltas=0;lastTick=0;
-    emit({id:roundKey,role,tool:"modelStep",status:"running",startedAt:new Date(now()).toISOString(),input:{round}});
+    emit({id:roundKey,role,tool:"modelStep",status:"running",startedAt:new Date(starts.shift()??now()).toISOString(),input:{round}});
     return;
   }
   if(roundKey&&["reasoning-start","reasoning-delta","text-start","text-delta","tool-input-start","tool-call"].includes(part.type)){
@@ -48,7 +67,13 @@ export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=
   }
   if(roundKey&&(part.type==="reasoning-start"||part.type==="reasoning-delta")){
     if(!reasoningKey){reasoningKey=roundKey+":reasoning";emit({id:reasoningKey,role,tool:"reasoning",status:"running",startedAt:new Date(now()).toISOString(),summary:"模型正在推理"});lastTick=now();}
-    if(part.type==="reasoning-delta"){deltas++;if(now()-lastTick>=1500){const a=calls.get(reasoningKey)!;emit({...a,result:{receivedChunks:deltas},summary:"正在接收推理输出"});lastTick=now();}}
+    if(part.type==="reasoning-delta"){
+      const text=typeof part.text==="string"?part.text:typeof part.delta==="string"?part.delta:"";
+      if(preview && text){
+        previewBuffer+=text;
+        if(now()-previewTick>=250){flushPreview();previewTick=now();}
+      }
+      deltas++;if(now()-lastTick>=1500){const a=calls.get(reasoningKey)!;emit({...a,result:{receivedChunks:deltas},summary:"正在接收推理输出"});lastTick=now();}}
     return;
   }
   if(part.type==="reasoning-end"){finishReasoning();return;}
@@ -82,14 +107,15 @@ export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=
   }
   if(part.type==="tool-result"||part.type==="tool-error") {
    const tool=part.toolName??previous!.tool;
-   const startedAt=previous?.startedAt??new Date(now()).toISOString();
-   const result=publicResult(tool,part.output);
+   const clock=execution.get(id);
+   const startedAt=clock?new Date(clock.start).toISOString():previous?.startedAt??new Date(now()).toISOString();
+   const result=part.type==="tool-error" ? "工具未能完成，执行将根据已有结果继续或结束。" : publicResult(tool,part.output);
    const failed=part.type==="tool-error" || (typeof result==="string" && /检索失败|搜索未配置|请保留原有内容并修正|补丁定位不唯一|补丁失败/.test(result));
-   emit({id:key,role,tool,input:previous?.input,status:failed?"failed":"completed",startedAt,durationMs:Math.max(0,now()-Date.parse(startedAt)),result,summary:failed?"工具执行未通过":Array.isArray(result)?("返回 "+result.length+" 条结果"):undefined});
+   emit({id:key,role,tool,input:previous?.input,status:failed?"failed":"completed",startedAt,durationMs:Math.max(0,(clock?.end??now())-Date.parse(startedAt)),result,summary:failed?"工具执行未通过":Array.isArray(result)?("返回 "+result.length+" 条结果"):undefined});
   }
  }
- function finish(){for(const a of calls.values())if(a.status==="running")emit({...a,status:"failed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),summary:"执行中断"});}
- return {consume,finish};
+ function finish(){flushPreview();for(const a of calls.values())if(a.status==="running")emit({...a,status:"failed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),summary:"执行中断"});}
+ return {consume,finish,timing};
 }
 
 export async function trackPhase<T>(role:Activity["role"],tool:string,runId:string|undefined,sink:ActivitySink|undefined,fn:()=>Promise<T>) {

@@ -68,7 +68,7 @@ export function Preview({
       <iframe
         hidden={!!check}
         title="作品预览"
-        sandbox="allow-scripts"
+        sandbox="allow-scripts allow-forms"
         ref={frame}
       />
     </>

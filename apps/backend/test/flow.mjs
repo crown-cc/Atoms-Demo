@@ -7,7 +7,8 @@ const mock = createServer((_, res) => {
   res.setHeader("Content-Type","text/event-stream");
   const args=JSON.stringify({html:"<!doctype html><html><button>Test</button></html>",summary:"test"});
   const event=(delta,finish_reason=null)=>res.write("data: "+JSON.stringify({id:"fixture",model:"deepseek-flash",created:1,choices:[{index:0,delta,finish_reason}]})+"\n\n");
-  event({role:"assistant",tool_calls:[{index:0,id:"id1",type:"function",function:{name:"generateHtml",arguments:args}}]});
+  event({role:"assistant",reasoning_content:"fixture private analysis"});
+  event({tool_calls:[{index:0,id:"id1",type:"function",function:{name:"generateHtml",arguments:args}}]});
   event({},"tool_calls");
   res.end("data: [DONE]\n\n");
 });
@@ -50,6 +51,8 @@ try {
     const receipt = { kind: "preview", ok, run: p.run };
     assert.match(stream, /"run":/);
     assert.match(stream, /"project":/);
+    assert.match(stream, /"reasoningPreview"/);
+    assert.ok(p.activity.some(item=>item.reasoningText==="fixture private analysis"));
     const calls=p.activity.filter(a=>a.tool==="generateHtml");
     assert.equal(calls.at(-1)?.status,"completed");
     assert.equal(calls.at(-1)?.input?.html,undefined);
@@ -64,11 +67,10 @@ try {
     }
     assert.equal((await post(path + "/action", receipt)).status, 409);
   }
-  assert.equal(
-    (await (await fetch(url + path, { headers: { cookie } })).json()).versions
-      .length,
-    2,
-  );
+  const reopened=await (await fetch(url+path,{headers:{cookie}})).json();
+  assert.equal(reopened.versions.length,2);
+  assert.ok(reopened.history.some(message=>message.activity?.some(
+    item=>item.reasoningText==="fixture private analysis")));
   // Published snapshot is accessible without the owner's cookie and contains no history.
   assert.equal((await (await fetch(url+path+"/publication",{headers:{cookie}})).json()).publication,null);
   const published=await post(path+"/publication",{version:1,validity:"7"});
@@ -80,6 +82,7 @@ try {
   assert.equal(publicVersion.version,1);
   assert.ok(publicVersion.artifact.html);
   assert.equal(publicVersion.artifact.history,undefined);
+  assert.doesNotMatch(JSON.stringify(publicVersion),/fixture private analysis/);
   assert.equal((await fetch(url+path+"/publication",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({version:2})})).status,404);
   const updated=await (await post(path+"/publication",{version:2})).json();
   assert.equal(updated.slug,first.slug);

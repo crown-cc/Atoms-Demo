@@ -15,11 +15,11 @@ if(!process.env.DATABASE_URL || !/test/i.test(new URL(process.env.DATABASE_URL).
  throw Error("Use an isolated test database");
 const require=createRequire(resolve(process.env.FORMA_PLAYWRIGHT_DIR||".","package.json"));
 const {chromium}=require("playwright");
-const root=process.cwd();
+const root=resolve(import.meta.dirname,"../../..");
 const webOrigin="http://127.0.0.1:4000";
 let calls=0;
 function artifact(version) {
- return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><nav><a href="#details">查看详情</a></nav><h1>计数工具 '+version+'</h1><output id="count">0</output><button id="increment">增加</button><div style="height:1200px"></div><section id="details"><h2>详情</h2><a href="#top">返回顶部</a></section><div style="height:900px"></div><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#increment").onclick=()=>{count++;render();window.appState.save({count})}})()</script></body></html>';
+ return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><nav><a href="#details">查看详情</a></nav><h1>计数工具 '+version+'</h1><output id="count">0</output><form id="counter"><button id="increment">增加</button></form><div style="height:1200px"></div><section id="details"><h2>详情</h2><a href="#top">返回顶部</a></section><div style="height:900px"></div><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#counter").onsubmit=(event)=>{event.preventDefault();count++;render();window.appState.save({count})}})()</script></body></html>';
 }
 const mock=createServer(async(req,res)=>{
  let body="";for await(const chunk of req)body+=chunk;
@@ -51,17 +51,14 @@ try {
  await ready("http://127.0.0.1:3090/api/health");
  start(standalone,["server.js"],{HOSTNAME:"127.0.0.1",PORT:"4000",NODE_ENV:"production"});
  await ready(webOrigin);
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,channel:process.env.FORMA_BROWSER_CHANNEL});
  const owner=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
  const page=await owner.newPage();
  page.setDefaultTimeout(25000);
  await page.goto(webOrigin);
- await page.getByRole("button",{name:"平台能力",exact:true}).first().click();
- await page.getByText("Frontend Design",{exact:true}).waitFor();
- await page.getByRole("button",{name:/Tools/}).click();
- await page.getByText("SVG 图标",{exact:true}).waitFor();
- await page.getByRole("button",{name:"关闭能力"}).click();
+ assert.equal(await page.getByRole("button",{name:"平台能力",exact:true}).count(),0);
  const input=page.locator("textarea");
+ assert.equal(await page.locator("input[type=file]").count(),0);
  await input.fill("创建可持久化计数工具");
  await input.press("Enter");
  await page.locator(".artifactWorkspace").waitFor({state:"visible"});

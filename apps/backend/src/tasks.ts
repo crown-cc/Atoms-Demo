@@ -7,41 +7,33 @@ export const presets: Preset[] = [
     id: "research",
     name: "深度调研",
     examples: [
-      "给我一份旅游攻略",
-      "对比杭州、苏州和南京的周末旅行体验，按交通、预算和适合人群做成可筛选的对比表。",
+      "帮我调研 2026 年 AI Agent 的落地场景与代表产品，对比架构和商业模式，生成一份注明来源的调研报告。",
     ],
   },
   {
     id: "document",
     name: "文档表格",
     examples: [
-      "制作季度业务复盘，使用标明为示例的销售额、订单和转化率，列出环比、问题和行动项。",
-      "给小团队制作产品上线检查表，包含负责人、截止时间和验收条件。",
+      "帮我制作一份可填写的个人成长年度总结与计划，包含成果回顾、能力复盘和来年目标。",
     ],
   },
   {
     id: "slides",
     name: "幻灯片",
-    examples: [
-      "用 5 页介绍 AI 助手如何完成网页生成，涵盖需求澄清、工具调用、代码校验和迭代。",
-      "做一份咖啡入门分享，从咖啡豆到手冲流程，每页突出一个重点。",
-    ],
+    examples: ["帮我做一份旅游攻略。"],
   },
   {
     id: "web",
     name: "交互网页",
     examples: [
-      "为 Aero One 耳机设计苹果风格产品页，切换三种配色时同步更新产品图和颜色名称，可展开技术规格。",
-      "做一个任务清单，支持回车新增、勾选完成、撤销、删除与筛选，显示进度并在刷新后保留数据。",
+      "帮我为 Aero One 耳机制作一个苹果风格的产品介绍页，突出产品卖点，支持配色切换并可直接预览。",
     ],
   },
   {
     id: "game",
     name: "小游戏",
     examples: [
-      "设计一个星空主题的翻牌配对游戏，4 × 4 张卡片，统计翻牌次数和用时，全部配对后显示成绩。",
-      "设计反应力小游戏，随机等待后圆点变绿，点击测反应时间，提前点击提示抢跑。",
-      "用按键或轻触跳过沿途的障碍，速度逐渐增加，显示存活时间。",
+      "帮我做一个星空主题的 4×4 翻牌配对游戏，支持计时、步数统计和通关后重玩。",
     ],
   },
 ];
@@ -57,7 +49,7 @@ const instructions: Record<Task["id"], string> = {
   research:
     "先确认必要范围。用 searchWeb 检索主题，交叉核对资料。报告逐条标记网页来源，区分事实、推断与待确认事项。检索无结果就写明局限。",
   document:
-    "输出可打印的文档，用语义化标题、段落和列表组织内容，系统会导出 DOCX。需要表格时使用静态 HTML table，直接包含表头及数据行，每行列数一致，禁止合并单元格。没有数据时先询问或标注示例。表格另由系统导出 CSV。",
+    "输出可打印的文档，用语义化标题、段落和列表组织内容，系统会导出 DOCX。需要表格时使用静态 HTML table，直接包含表头及数据行，每行列数一致，禁止合并单元格。没有数据时先询问或标注示例。首张可独立导出的数据表由系统生成 CSV。",
   slides:
     "按指定页数生成幻灯片，默认 5 页、16:9，每页一个静态 section data-slide 元素，含 h2 标题和可编辑文本正文。系统会生成可下载的 PPTX，请勿自行实现导出。使用 CSS aspect-ratio 匹配画幅。显示页码，提供上一页、下一页按钮与键盘方向键。",
   web: "围绕主要操作实现完整交互，覆盖空状态、成功反馈和刷新后的状态。",
@@ -93,7 +85,41 @@ export function inspectArtifact(
   request = "",
 ) {
   if (!task) return;
-  const rows: string[][] = [];
+  let csvRows: string[][] | undefined;
+  function tableRows(table: any): string[][] | undefined {
+    const rows: string[][] = [];
+    let hasHeader = false;
+    for (const section of table.childNodes ?? []) {
+      const candidates = ["thead", "tbody", "tfoot"].includes(section.tagName)
+        ? (section.childNodes ?? [])
+        : [section];
+      for (const row of candidates) {
+        if (row.tagName !== "tr") continue;
+        const cells = row.childNodes.filter((cell: any) =>
+          ["td", "th"].includes(cell.tagName),
+        );
+        if (!cells.length) continue;
+        if (
+          cells.some((cell: any) =>
+            cell.attrs?.some(
+              (attr: any) =>
+                ["rowspan", "colspan"].includes(attr.name) &&
+                attr.value !== "1",
+            ),
+          )
+        )
+          return;
+        if (!rows.length)
+          hasHeader = cells.some((cell: any) => cell.tagName === "th");
+        rows.push(cells.map((cell: any) => content(cell).trim()));
+      }
+    }
+    return hasHeader &&
+      rows.length >= 2 &&
+      rows.every((row) => row.length === rows[0].length)
+      ? rows
+      : undefined;
+  }
   let slides = 0,
     script = false;
   function content(n: any): string {
@@ -102,16 +128,14 @@ export function inspectArtifact(
   function walk(n: any) {
     if (n.attrs?.some((a: any) => a.name === "data-slide")) slides++;
     if (n.tagName === "script" && content(n).trim()) script = true;
-    if (n.tagName === "tr")
-      rows.push(
-        n.childNodes
-          .filter((c: any) => ["td", "th"].includes(c.tagName))
-          .map((c: any) => content(c).trim()),
-      );
+    if (task?.id === "document" && n.tagName === "table" && !csvRows)
+      csvRows = tableRows(n);
     n.childNodes?.forEach(walk);
   }
   walk(parse(html));
-  const pages = Number([...request.matchAll(/(?:^|[^0-9])([1-9]\d?)\s*页/g)].at(-1)?.[1]);
+  const pages = Number(
+    [...request.matchAll(/(?:^|[^0-9])([1-9]\d?)\s*页/g)].at(-1)?.[1],
+  );
   if (task.id === "slides" && (slides < 1 || (pages > 0 && slides !== pages)))
     throw Error(
       "每页需独立 data-slide 标记，当前检测到 " + slides + " 页，请核对页数",
@@ -120,14 +144,8 @@ export function inspectArtifact(
     throw Error("请平铺各页，不要嵌套 data-slide");
   if (["game", "slides"].includes(task.id) && !script)
     throw Error("缺少交互脚本");
-  if (task.id === "document" && rows.length) {
-    if (
-      rows.length < 2 ||
-      rows[0].length < 2 ||
-      rows.some((r) => r.length !== rows[0].length)
-    )
-      throw Error("请提供一个列数一致、包含表头和数据的静态表格");
-    return rows
+  if (csvRows) {
+    return csvRows
       .map((row) =>
         row
           .map(

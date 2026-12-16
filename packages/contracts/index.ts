@@ -18,6 +18,7 @@ export type Activity = {
   id: string; role: "product" | "engineer" | "runtime"; tool: string;
   status: ActivityStatus; startedAt: string; durationMs?: number;
   input?: unknown; result?: unknown; summary?: string;
+  reasoningText?: string;
 };
 export type Progress = { draft?: string; summary?: string; results?: Asset[] };
 export type ArtifactFormat = "html" | "pptx" | "docx";
@@ -37,12 +38,13 @@ export type Effort = "off" | "low" | "high" | "max";
 export type ProductPlan = { goal:string; features:string[]; design:string; acceptance:string[] };
 export type Project = {
   plan?: ProductPlan;
+  pinned?: boolean;
   task?: Task;
   model?: Model;
   effort?: Effort;
   id: string;
   title: string;
-  history: { role: string; text: string; activity?: Activity[]; version?: number }[];
+  history: { role: string; text: string; attachments?: { name: string; content: string }[]; activity?: Activity[]; version?: number }[];
   activity?: Activity[];
   versions: Version[];
   question?: string;

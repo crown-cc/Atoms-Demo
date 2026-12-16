@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Req, Res, Body, Param, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Controller, Get, Post, Req, Res, Body, Param, BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Project } from "@atoms/contracts";
+import { markdownDocument } from "../artifact/markdown.js";
 import { wordDocument } from "../document.js";
 import { powerpoint } from "../presentation.js";
 import { resolveTask, presets } from "../tasks.js";
@@ -25,7 +26,7 @@ export class ProjectController {
   }
   @Get("projects") list(@Req() req: Request) {
     return db.query(
-      "select id,body->>'title' as title,body->>'status' as status from atoms_projects where owner=$1 order by updated desc limit 40",
+      "select id,body->>'title' as title,body->>'status' as status, coalesce(body->'pinned','false'::jsonb) as pinned from atoms_projects where owner=$1 order by coalesce(body->'pinned' = 'true'::jsonb,false) desc, updated desc limit 40",
       [owner(req)],
     );
   }
@@ -95,7 +96,15 @@ export class ProjectController {
         .send(standaloneHtml(v, p.id));
       return;
     }
-    if (filename !== "document.docx" || (v.format??(p.task?.id==="document"?"docx":"html")) !== "docx")
+    const isDocument=(v.format??(p.task?.id==="document"?"docx":"html")) === "docx";
+    if (filename === "document.md" && isDocument) {
+      res.set({
+        "Content-Type":"text/markdown; charset=utf-8",
+        "Content-Disposition":attachment(filenameFor(v,p.title,"md")),
+      }).send(markdownDocument(v.html));
+      return;
+    }
+    if (filename !== "document.docx" || !isDocument)
       throw new NotFoundException();
     res
       .set({
@@ -105,6 +114,37 @@ export class ProjectController {
           attachment(filenameFor(v,p.title,"docx")),
       })
       .send(await wordDocument(v.html));
+  }
+  @Post("projects/:id/organize")
+  async organizeProject(@Req() req:Request,@Param("id") id:string,@Body() body:unknown) {
+    const key=owner(req);
+    const project=await read(id,key);
+    const patch=z.object({
+      title:z.string().trim().min(1).max(120).optional(),
+      pinned:z.boolean().optional(),
+    }).safeParse(body);
+    if(!patch.success || !Object.keys(patch.data).length)throw new BadRequestException();
+    if(active.has(id) || project.status==="waiting_preview")
+      throw new ConflictException("请等待任务完成或先停止任务");
+    const rows=await db.query(
+      "WITH changed AS (UPDATE atoms_projects SET body=body || $1::jsonb WHERE id=$2 AND owner=$3 AND (body->>'run') IS NOT DISTINCT FROM $4 RETURNING body) SELECT body FROM changed",
+      [JSON.stringify(patch.data),id,key,project.run??null],
+    );
+    if(!rows.length)throw new ConflictException("对话已更新，请刷新后重试");
+    return rows[0].body;
+  }
+  @Post("projects/:id/delete")
+  async deleteProject(@Req() req:Request,@Param("id") id:string) {
+    const key=owner(req);
+    const project=await read(id,key);
+    if(active.has(id) || project.status==="waiting_preview")
+      throw new ConflictException("请先停止当前任务，再删除对话");
+    const rows=await db.query(
+      "WITH removed AS (DELETE FROM atoms_projects WHERE id=$1 AND owner=$2 AND (body->>'run') IS NOT DISTINCT FROM $3 RETURNING id) SELECT id FROM removed",
+      [id,key,project.run??null],
+    );
+    if(!rows.length)throw new ConflictException("对话已更新，请刷新后重试");
+    return {ok:true};
   }
   @Post("projects") async create(@Req() req: Request, @Body() body: any) {
     const title = z.string().trim().min(1).max(limits().promptLength).safeParse(body?.text);

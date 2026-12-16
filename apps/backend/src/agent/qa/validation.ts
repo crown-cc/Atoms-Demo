@@ -91,12 +91,18 @@ export function preparePage(
     html = serialize(doc);
     step("已自动修正图片或引用格式");
   }
-  validate(html, inspect);
+  // Reparse normalized markup only when serialization changed the input.
+  if (changed) validate(html, inspect);
+  else validateTree(doc, inspect);
   return { html, assets: assets.filter((a) => used.has(a.id)) };
 }
 
 export function validate(html: string, inspect?: (node: any) => void) {
   checkEnvelope(html);
+  validateTree(parse(html), inspect);
+}
+
+function validateTree(doc: ReturnType<typeof parse>, inspect?: (node: any) => void) {
   function walk(n: any) {
     if (
       ["iframe", "base", "object", "embed"].includes(n.tagName) ||
@@ -108,5 +114,5 @@ export function validate(html: string, inspect?: (node: any) => void) {
       js(n.childNodes[0]?.value || "", { ecmaVersion: "latest" });
     n.childNodes?.forEach(walk);
   }
-  walk(parse(html));
+  walk(doc);
 }

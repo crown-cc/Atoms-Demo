@@ -43,7 +43,7 @@ test("slides enforce explicit page count and interaction", () => {
     inspectArtifact(slides, html.slice(html.indexOf("<section")), [], []),
   );
 });
-test("CSV quotes data, preserves Unicode and rejects inconsistent tables", () => {
+test("CSV quotes data, preserves Unicode and skips tables without a header", () => {
   const doc = resolveTask({ id: "document" });
   const csv = inspectArtifact(
     doc,
@@ -52,9 +52,7 @@ test("CSV quotes data, preserves Unicode and rejects inconsistent tables", () =>
     [],
   );
   assert.equal(csv, `"城市","数据"\r\n"杭,州","'=1"`);
-  assert.throws(() =>
-    inspectArtifact(doc, "<table><tr><td>1</td></tr></table>", [], []),
-  );
+  assert.equal(inspectArtifact(doc,"<table><tr><td>1</td></tr></table>",[],[]),undefined);
 });
 
 import { extractSlides, powerpoint } from "../src/presentation.js";
@@ -85,4 +83,23 @@ test("native export theme is validated and layout metadata remains optional",asy
 test("partial two-column markup falls back without dropping text",()=>{
  const slide=extractSlides('<section data-slide data-slide-layout="two-column"><h2>结论</h2><p>必读摘要</p><div data-slide-column>A</div><div data-slide-column>B</div></section>')[0];
  assert.equal(slide.layout,undefined);assert.ok(slide.lines.includes("必读摘要"));
+});
+
+test("different document table widths do not block delivery or mix CSV schemas",()=>{
+ const doc=resolveTask({id:"document"});
+ const layout='<table><tr><td colspan="2">摘要</td></tr></table>';
+ const first='<table><caption>进度</caption><thead><tr><th>阶段</th><th>进度</th></tr></thead><tbody><tr><td>一</td><td>完成</td></tr></tbody></table>';
+ const second='<table><tr><th>编号</th><th>项</th><th>值</th></tr><tr><td>1</td><td>A</td><td>B</td></tr></table>';
+ assert.equal(inspectArtifact(doc,layout+first+second,[],[]),'"阶段","进度"\r\n"一","完成"');
+});
+
+test("Markdown document preserves heading, list, table and literal fenced code",async()=>{
+ const {markdownDocument}=await import("../src/artifact/markdown.js");
+ const md=markdownDocument('<h1>复盘</h1><p>一段<strong>重点</strong></p><ol start="3"><li>下一步</li></ol><table><tr><th>指标</th><th>数值</th></tr><tr><td>订单</td><td>1200</td></tr></table><pre>&lt;main&gt;</pre><script>ignoreMe()</script>');
+ assert.match(md,/# 复盘/);
+ assert.match(md,/\*\*重点\*\*/);
+ assert.match(md,/3\. 下一步/);
+ assert.match(md,/\| 指标 \| 数值 \|/);
+ assert.match(md,/```\n<main>\n```/);
+ assert.doesNotMatch(md,/ignoreMe/);
 });

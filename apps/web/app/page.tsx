@@ -6,6 +6,10 @@ import {
   LoaderCircle,
   PanelLeft,
   SquarePen,
+  Trash2,
+  Ellipsis,
+  Pencil,
+  Pin,
   Search,
   GalleryVerticalEnd,
   ChevronDown,
@@ -16,7 +20,6 @@ import {
   X,
   Square,
   ArrowUpRight,
-  Blocks,
 } from "lucide-react";
 import type { Task, Project, Model, Effort, Activity } from "@atoms/contracts";
 import {
@@ -30,7 +33,7 @@ import { ArtifactWorkspace, type WorkspaceMode } from "./artifact-workspace";
 import {artifactName} from "./artifact-format";
 import {FormaMark} from "./brand";
 import { ActivityTimeline } from "./activity";
-import { Capabilities } from "./capabilities";
+import { ActionDialog } from "./action-dialog";
 import { Templates } from "./templates";
 import { Preview } from "./preview";
 const models = {
@@ -75,8 +78,22 @@ export default function Home() {
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();
   const [answers, change] = useState<Answers>({});
-  const [capabilityOpen,setCapabilityOpen]=useState(false);
+
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("preview");
+  const [reasoningPreview,setReasoningPreview]=useState<{project:string; excerpts:Record<string,string>}>();
+  const [projectMenu,setProjectMenu]=useState<string>();
+  const [projectDialog,setProjectDialog]=useState<{item:Project;kind:"rename"|"delete"}>();
+  const [projectName,setProjectName]=useState("");
+  const openMenuRow=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!projectMenu)return;
+    function dismiss(event:PointerEvent){
+      if(event.target instanceof Node && !openMenuRow.current?.contains(event.target))
+        setProjectMenu(undefined);
+    }
+    document.addEventListener("pointerdown",dismiss);
+    return ()=>document.removeEventListener("pointerdown",dismiss);
+  },[projectMenu]);
   const [activityId, setActivityId] = useState<string>();
   const activities = [...(p?.history.flatMap(m=>m.activity??[])??[]),...(p?.activity??[])];
   function inspectActivity(id:string){setActivityId(id);setWorkspaceMode("activity");view(true);}
@@ -124,6 +141,14 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [draftKey, answers, text]);
   const bottom = useRef<HTMLDivElement>(null);
+  const keepFollowing = useRef(true);
+  useEffect(()=>{
+    keepFollowing.current=true;
+  },[p?.id,p?.run]);
+  useEffect(()=>{
+    if (keepFollowing.current && reasoningPreview?.project===p?.id)
+      bottom.current?.scrollIntoView({block:"end"});
+  },[reasoningPreview,p?.id]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "nearest" });
   }, [p?.id, p?.history.length, p?.status]);
@@ -137,7 +162,7 @@ export default function Home() {
     media.addEventListener("change", resize);
     const savedEffort = localStorage.getItem("forma-effort") as Effort;
     if (Object.hasOwn(modes, savedEffort)) think(savedEffort);
-    toggle(innerWidth >= 900 && !location.hash);
+    toggle(innerWidth > 1080 && !location.hash);
     const saved = localStorage.getItem("forma-model") as Model;
     if (Object.hasOwn(models, saved)) choose(saved);
     const key = (e: KeyboardEvent) => {
@@ -224,6 +249,7 @@ export default function Home() {
       think(loaded.effort || "off");
       view(undefined);
       setActivityId(undefined);
+      setReasoningPreview(undefined);
       setWorkspaceMode(loaded.versions.length?"preview":"activity");
       input("");
       location.hash = id;
@@ -235,6 +261,32 @@ export default function Home() {
         selected.current = p?.id;
         warn("项目暂不可用");
       }
+    }
+  }
+  async function organizeProject(item:Project,patch:{title:string}|{pinned:boolean}) {
+    setProjectMenu(undefined);
+    const project:Project=await (await request("/"+item.id+"/organize",patch)).json();
+    updateProject(project);
+    recent(items=>items.map(entry=>entry.id===item.id?{...entry,...patch}:entry));
+  }
+  async function deleteProject(item: Project) {
+    markPending(item.id,true);
+    try {
+      await request("/"+item.id+"/delete",{});
+      snapshots.current.delete(item.id);
+      recent(items=>items.filter(entry=>entry.id!==item.id));
+      if(selected.current===item.id){
+        selected.current=undefined;
+        history.replaceState(null,"",location.pathname+location.search);
+        set(undefined);
+        input("");
+        selectTask(undefined);
+        change({});
+        setActivityId(undefined);
+        setReasoningPreview(undefined);
+      }
+    } finally {
+      markPending(item.id,false);
     }
   }
   async function act(
@@ -276,7 +328,7 @@ export default function Home() {
         return;
       }
       if (kind === "send") {
-        if (isCurrent()) input("");
+        if (isCurrent()) { input(""); setReasoningPreview(undefined); }
       } else
         updateProject({ ...project, candidate: undefined, status: "running" });
       const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -304,6 +356,12 @@ export default function Home() {
           if (event.project) {
             updateProject(event.project);
             if (isCurrent() && event.project.question) view(undefined);
+          } else if (event.reasoningPreview && isCurrent()) {
+            const {id,text}=event.reasoningPreview;
+            if(typeof id==="string" && typeof text==="string")setReasoningPreview(previous=>{
+              const excerpts=previous?.project===project.id?previous.excerpts:{};
+              return {project:project.id,excerpts:{...excerpts,[id]:(excerpts[id]??"")+text}};
+            });
           } else if (event.activity) {
             const activity=event.activity as Activity;
             const items=[...(prev.activity??[])];
@@ -496,7 +554,7 @@ export default function Home() {
   const visible = !!p && (!compact || panel === true);
   const matches = list.filter((item) =>
     item.title.toLowerCase().includes(filter.trim().toLowerCase()),
-  );
+  ).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
   const retry = () =>
     send(
       p?.history.filter((m) => m.role === "user").at(-1)?.text ||
@@ -505,7 +563,6 @@ export default function Home() {
     );
   return (
     <>
-      <Capabilities open={capabilityOpen} close={()=>setCapabilityOpen(false)}/>
       <div
         className={
           "shell " + (drawer ? "expanded " : "") + (visible ? "split" : "solo")
@@ -538,16 +595,16 @@ export default function Home() {
                 />
                 <kbd>⌘K</kbd>
               </label>
-              <button className="capabilityEntry" onClick={()=>setCapabilityOpen(true)}><Blocks size={18}/>平台能力</button>
               <small>最近对话</small>
               <div className="list">
                 {matches.map((item) => (
+                  <div key={item.id} ref={projectMenu===item.id?openMenuRow:undefined} className={"projectListRow "+(p?.id===item.id?"on":"")}>
                   <button
-                    className={p?.id === item.id ? "on" : ""}
-                    key={item.id}
-                    onClick={() => openProject(item.id)}
+                    className="projectOpen"
+                    aria-current={p?.id===item.id?"true":undefined}
+                    onClick={() => {setProjectMenu(undefined);void openProject(item.id);}}
                   >
-                    <GalleryVerticalEnd size={15} className="projectListIcon"/><span>{item.title}</span>
+                    <span>{item.title}</span>
                     {(pending[item.id] ||
                       ["running", "waiting_preview"].includes(item.status)) && (
                       <em
@@ -559,6 +616,20 @@ export default function Home() {
                       </em>
                     )}
                   </button>
+                  <button type="button" className="projectMore" title="对话操作"
+                    aria-label={"对话操作 "+item.title} aria-expanded={projectMenu===item.id}
+                    onClick={()=>setProjectMenu(projectMenu===item.id?undefined:item.id)}><Ellipsis size={17}/></button>
+                  {projectMenu===item.id&&<div className="projectMenu" onKeyDown={event=>{
+                    if(event.key==="Escape")setProjectMenu(undefined);
+                  }}>
+                    <button type="button" onClick={()=>{setProjectMenu(undefined);setProjectName(item.title);setProjectDialog({item,kind:"rename"});}}><Pencil size={15}/>重命名</button>
+                    <button type="button" onClick={()=>void organizeProject(item,{pinned:!item.pinned}).catch(error=>warn(String(error.message??error)))}><Pin size={15}/>{item.pinned?"取消置顶":"置顶"}</button>
+                    <hr/>
+                    <button type="button" className="danger" aria-label={"删除对话 "+item.title}
+                      disabled={!!pending[item.id] || item.status==="waiting_preview"}
+                      onClick={()=>{setProjectMenu(undefined);setProjectDialog({item,kind:"delete"});}}><Trash2 size={15}/>删除</button>
+                  </div>}
+                  </div>
                 ))}
                 {!matches.length && (
                   <small>
@@ -569,7 +640,7 @@ export default function Home() {
             </aside>
           </>
         )}
-        <div className="body">
+        <div className={p ? "body" : "body landing"}>
           <header>
             {!drawer && (
               <>
@@ -579,7 +650,6 @@ export default function Home() {
                 <a href="/" aria-label="新建对话">
                   <SquarePen size={19} />
                 </a>
-                <button aria-label="平台能力" onClick={()=>setCapabilityOpen(true)}><Blocks size={19}/></button>
               </>
             )}
             <span className="projectTitle">{p?<GalleryVerticalEnd size={17}/>:<FormaMark size={24}/>} {p?.title || "Forma"}</span>
@@ -620,18 +690,22 @@ export default function Home() {
           ) : (
             <article>
               <div className="chat">
-                <div className="messages">
+                <div className="messages" onScroll={event=>{
+                  const el=event.currentTarget;
+                  keepFollowing.current=el.scrollHeight-el.scrollTop-el.clientHeight<64;
+                }}>
                   {p.history.map((m,i)=>(
                     <div key={i} className={"messageBlock "+m.role+"Block"}>
                       {m.role==="assistant"&&<div className="agentIdentity"><FormaMark size={26}/><b>Forma</b></div>}
-                      {!!m.activity?.length&&<ActivityTimeline events={m.activity} selected={activityId} onSelect={inspectActivity}/>}
+                      {!!m.activity?.length&&<ActivityTimeline events={m.activity} selected={activityId} onSelect={inspectActivity} liveReasoning={reasoningPreview?.project===p.id?reasoningPreview.excerpts:undefined}/>}
                       {!(p.question && i===p.history.length-1)&&<p className={m.role}>{m.text}</p>}
+                      {m.attachments?.length ? <small>附件 · {m.attachments.map(file => file.name).join("、")}</small> : null}
                       {m.version && p.versions[m.version-1] && <button className="artifact versionCard" onClick={()=>openVersion(m.version===p.versions.length?-1:m.version!-1)}>
                         <GalleryVerticalEnd size={20}/><span><b>{artifactName(p.versions[m.version-1],p,"html")}</b><small>HTML · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
                       </button>}
                     </div>
                   ))}
-                  {!!p.activity?.length&&<ActivityTimeline events={p.activity} selected={activityId} onSelect={inspectActivity}/>}
+                  {!!p.activity?.length&&<ActivityTimeline events={p.activity} selected={activityId} onSelect={inspectActivity} liveReasoning={reasoningPreview?.project===p.id?reasoningPreview.excerpts:undefined}/>}
                   {p.question ? (
                     <Clarify
                       key={p.run}
@@ -644,7 +718,7 @@ export default function Home() {
                     />
                   ) : (
                     <>
-                      {tracking && (
+                      {tracking && (running || !!p.candidate || p.history.at(-1)?.text!==p.status) && (
                         <div className="taskStatus" role="status">
                           {p.candidate
                             ? "正在检查预览…"
@@ -693,6 +767,17 @@ export default function Home() {
             />
           ))}
       </div>
+      {projectDialog && <ActionDialog
+        title={projectDialog.kind==="delete"?"删除对话？":"重命名对话"}
+        action={projectDialog.kind==="delete"?"删除对话":"保存名称"}
+        danger={projectDialog.kind==="delete"}
+        disabled={projectDialog.kind==="rename"&&(!projectName.trim()||projectName.trim()===projectDialog.item.title)}
+        onClose={()=>setProjectDialog(undefined)}
+        onSubmit={()=>projectDialog.kind==="delete"?deleteProject(projectDialog.item):organizeProject(projectDialog.item,{title:projectName.trim()})}>
+        {projectDialog.kind==="delete"
+          ? <><p className="actionDialogName">{projectDialog.item.title}</p><p>对话、作品版本和分享链接将一并删除，且无法恢复。</p></>
+          : <input autoFocus aria-label="对话名称" value={projectName} maxLength={120} onChange={event=>setProjectName(event.target.value)}/>}
+      </ActionDialog>}
     </>
   );
 }

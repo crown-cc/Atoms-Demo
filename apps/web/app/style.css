@@ -73,10 +73,10 @@ aside {
   display: flex;
   flex-direction: column;
   flex: none;
-  width: clamp(185px, 16vw, 220px);
+  width: clamp(220px, 16.67vw, 280px);
   background: #f7f7f7;
   font-size: 14px;
-  padding: 0 10px;
+  padding: 0 14px 14px;
   border-right: 1px solid #eee;
 }
 .row,
@@ -103,7 +103,7 @@ input::placeholder {
   color: #242424;
 }
 aside small {
-  margin: 23px 10px 6px;
+  margin: 20px 10px 8px;
 }
 .list {
   overflow: auto;
@@ -163,9 +163,9 @@ main {
   place-items: center;
 }
 .hero {
-  width: min(740px, 92%);
+  width: min(920px, 86%);
   min-width: 0;
-  margin-bottom: 10vh;
+  margin-bottom: 0;
 }
 h1 {
   font-size: 28px;
@@ -373,7 +373,7 @@ center {
   margin: auto;
   color: #888;
 }
-strong {
+.body > strong {
   position: fixed;
   top: 14px;
   right: 20px;
@@ -387,12 +387,13 @@ strong {
   aside {
     position: fixed;
     inset: 0 auto 0 0;
-    z-index: 8;
+    z-index: 11;
+    width: min(260px, 85vw);
   }
   .shade {
     display: block;
     background: #0004;
-    z-index: 7;
+    z-index: 10;
   }
 }
 @media (max-width: 740px) {
@@ -736,7 +737,7 @@ button.primary {
 /* Artifact-first workspace: layout is independent of the agent lifecycle. */
 body { background: #f5f5f4; }
 .shell .body { background: #f5f5f4; }
-aside { background: #efefed; border-color: #e7e7e4; }
+aside { background: #f7f7f6; border-color: #ededea; }
 article { gap: 10px; padding: 0 10px 10px; grid-template-columns: minmax(310px, 40fr) minmax(0, 60fr); }
 .chat { background: #fff; border: 1px solid #e8e8e5; border-radius: 14px; padding: 10px; }
 .chat .box { border-radius: 15px; box-shadow: 0 2px 8px #00000008; }
@@ -770,9 +771,23 @@ body{color:#242424;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #777fe0;outline-offset:2px}
 button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 .projectTitle{display:flex;align-items:center;gap:8px}
-.projectTitle svg,.projectListIcon{color:#777}
-aside .list button{font-size:13px;gap:8px;border-radius:7px}
-aside .brand{font-weight:750;letter-spacing:-.8px}
+.projectTitle svg{color:#777}
+aside .row { height: 84px; margin-bottom: 12px; }
+aside > a, aside > label, aside .list button { min-height: 41px; }
+aside .list button { font-size: 14px; gap: 8px; border-radius: 8px; }
+aside .list span { flex: 1; min-width: 0; }
+aside .brand { font-size: 22px; font-weight: 750; letter-spacing: -.8px; }
+.landing { display: flex; flex-direction: column; height: calc(100% - 16px); margin: 8px 8px 8px 0; border-radius: 16px; }
+.shell .body.landing { background: #fff; }
+.landing main { flex: 1; min-height: 0; height: auto; }
+.landing .hero h1 { margin-bottom: 30px; }
+.landing .hero .box { padding: 18px 14px 12px; border-radius: 16px; }
+.landing .hero textarea { min-height: 70px; }
+@media (max-width: 740px) {
+  .landing { margin: 0; height: 100%; border-radius: 0; }
+  .landing .hero { width: calc(100% - 28px); }
+  .landing .hero h1 { margin-bottom: 22px; }
+}
 .chat .messages{padding:18px 14px;line-height:1.75}
 .agentIdentity{display:flex;align-items:center;gap:8px;font-size:13px;color:#303030;margin:20px 0 10px}
 .agentIdentity svg{background:#eeeeff;color:var(--forma-accent);border-radius:6px;box-sizing:content-box;padding:5px}
@@ -880,3 +895,88 @@ aside .brand{font-weight:750;letter-spacing:-.8px}
 .fileActions .fileDownload:hover{background:#f2f2f0;color:#222}
 @media(max-width:1200px){.fileCard{flex-wrap:wrap}.fileActions{margin-left:auto;flex-wrap:wrap;max-width:100%}}
 @media(max-width:520px){.fileActions{flex-basis:100%;justify-content:flex-end}.fileInfo{min-width:0}}
+
+.activityHeading .activityExpanded { transform: rotate(180deg); }
+.activityNote small { white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; line-height: 1.55; }
+.activityRow .activitySources { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.activitySources span { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; border-radius: 12px; padding: 1px 7px; background: #eeefec; }
+
+.activityReasoningSummary { padding: 0 12px 8px 35px; overflow-wrap: anywhere; }
+.activityReasoning .activityExpanded { transform: rotate(180deg); }
+.activityScrubber { display: grid; gap: 4px; color: var(--forma-muted); }
+.activityScrubber input { width: 100%; accent-color: #363636; }
+.activityReasoningSummary p { margin: 4px 0 8px; white-space: pre-wrap; color: #555; }
+
+.activityReasoningSummary {
+  margin: 0 0 10px 18px;
+  border-left: 2px solid #e4e5e5;
+  padding: 2px 10px 2px 14px;
+  min-width: 0;
+}
+.reasoningText { color: #626563; font-size: 13px; line-height: 1.75; }
+.reasoningText p { margin: 6px 0 9px; }
+.reasoningText p code { background: #f0f0ef; border-radius: 4px; padding: 1px 4px; }
+.reasoningCode { margin: 10px 0; border: 1px solid #e4e5e5; border-radius: 9px; overflow: hidden; min-width: 0; }
+.reasoningCodeHeader { display: flex; justify-content: space-between; align-items: center; padding: 2px 9px; background: #edf0ef; }
+.reasoningCodeHeader button { font-size: 12px; padding: 5px 6px; gap: 4px; }
+.reasoningCode pre { overflow: auto; margin: 0; padding: 10px; background: #f7f8f7; font-size: 12px; color: #293230; }
+.reasoningCode pre code { white-space: pre; }
+
+.reasoningText h3, .reasoningText h4, .reasoningText h5 {
+  margin: 13px 0 5px;
+  color: #242625;
+  line-height: 1.45;
+  font-size: 15px;
+  font-weight: 650;
+}
+.reasoningText h5 { font-size: 14px; }
+.reasoningText ul, .reasoningText ol { margin: 5px 0 10px; padding-inline-start: 1.55em; }
+.reasoningText li { margin-block: 4px; }
+.reasoningText strong { font-weight: 650; color: #333635; }
+.reasoningText blockquote { margin: 8px 0; padding-inline-start: 10px; border-inline-start: 2px solid #dfe2e0; white-space: pre-wrap; }
+
+.projectListRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  padding-inline-end: 3px;
+}
+.projectListRow:hover { background: #efefed; }
+.projectListRow.on, .projectListRow:has(> .projectMore[aria-expanded="true"]) { background: #e9e9e6; }
+.projectListRow > .projectOpen { flex: 1; min-width: 0; background: transparent; }
+.projectListRow > .projectOpen:focus-visible,
+.projectListRow > .projectMore:focus-visible { outline: 1px solid #666964; outline-offset: -2px; }
+.projectListRow > .projectMore {
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  justify-content: center;
+  color: #70716d;
+}
+.projectListRow > .projectMore:hover { background: #00000008; }
+.projectMenu { position: absolute; z-index: 12; top: 100%; right: 2px; min-width: 136px; padding: 5px; border: 1px solid #dededb; border-radius: 10px; background: #fff; box-shadow: 0 6px 18px #0001; }
+.projectMenu button { min-height: 34px; }
+.projectMenu hr { margin: 3px 4px; border: 0; border-top: 1px solid #e8e8e5; }
+.projectMenu .danger { color: #a32c27; }
+@media (hover: hover) and (pointer: fine) {
+  .projectListRow .projectMore { opacity: 0; pointer-events: none; }
+  .projectListRow:hover .projectMore,
+  .projectListRow:has(> button:focus-visible) .projectMore,
+  .projectListRow .projectMore[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
+}
+
+.actionDialog { width: min(420px, calc(100% - 32px)); border: 1px solid #e2e2df; border-radius: 16px; padding: 0; color: #242424; box-shadow: 0 20px 70px #0003; }
+.actionDialog::backdrop { background: #17191566; }
+.actionDialog form { padding: 22px; }
+.actionDialog h2 { margin: 0 0 12px; font-size: 19px; }
+.actionDialogBody { color: #656864; font-size: 14px; }
+.actionDialogBody p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.actionDialogBody .actionDialogName { color: #242424; font-weight: 600; }
+.actionDialogBody input { width: 100%; padding: 9px 10px; border: 1px solid #d9d9d5; border-radius: 8px; color: #242424; }
+.actionDialog footer { justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.actionDialog footer button { border: 1px solid #e2e2df; }
+.actionDialog footer .dangerAction { background: #a32c27; border-color: #a32c27; color: white; }
+.actionDialog footer .primaryAction { background: #222; border-color: #222; color: white; }
+.actionDialogError { color: #a32c27; font-size: 13px; }

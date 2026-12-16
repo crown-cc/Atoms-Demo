@@ -1,9 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import type { Project } from "@atoms/contracts";
-export function clarificationTool(p:Project, repair=false) {
-  return tool({
-        inputSchema: z.object({
+const clarificationInput = z.object({
           question: z.string().min(1).max(800),
           fields: z
             .array(
@@ -15,7 +13,11 @@ export function clarificationTool(p:Project, repair=false) {
             )
             .max(3)
             .optional(),
-        }),
+        });
+
+export function clarificationTool(p:Project, repair=false) {
+  return tool({
+        inputSchema: clarificationInput,
         execute: async ({ question, fields }) => {
           if (repair) return "请直接修复网页";
           if (!p.candidate) {

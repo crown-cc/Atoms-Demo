@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Project, Asset, Version, ArtifactFormat } from "@atoms/contracts";
 import { preparePage } from "../qa/validation.js";
 import { inspectArtifact } from "../../tasks.js";
-import { skillsFor } from "../../skills/index.js";
+import { checkUI } from "../../skills/index.js";
 import { artifactFilename } from "../../artifact/metadata.js";
 import { limits } from "../../config/limits.js";
 
@@ -19,12 +19,11 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
   let failure="", writes=0;
   let failedDraft: {html:string;format:ArtifactFormat}|undefined;
   const policy=limits();
-  const skills=skillsFor(p);
   const generateHtml=tool({
         onInputStart() {
           step("正在编写网页");
         },
-        inputSchema: z.object({ summary: z.string().describe("简洁准确的交付摘要"), html: z.string().describe("完整单文件 HTML，避免无关功能和重复代码"), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 文档用 docx，普通交互网页用 html。未要求改变格式的修改可省略。") }),
+        inputSchema: z.object({ summary: z.string().describe("简洁准确的交付摘要"), html: z.string().describe("完整单文件 HTML，避免无关功能和重复代码"), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 或 Markdown 文档用 docx（均提供 Markdown 导出），普通交互网页用 html。未要求改变格式的修改可省略。") }),
         execute: async ({ html, summary,format }) => commit(html, summary,format),
       });
   function commit(html:string, summary:string, requested?:ArtifactFormat) {
@@ -36,7 +35,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
             const page = preparePage(
               html,
               assets,
-              (node) => skills.check(node, assets),
+              (node) => checkUI(node, assets),
               step,
               writes >= policy.maxWrites-1,
             );

@@ -16,6 +16,7 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
   const cache = new Map<string, Promise<any>>();
   let searched = false, searches = 0, photoNo = 0, webNo = 0;
   const results: Asset[] = [];
+  const photoQueries = new Set<string>();
   function nextId(image: boolean) {
     let id: string;
     do {
@@ -25,7 +26,7 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
   }
   async function queryOne(query:string,image:boolean):Promise<Asset[]|string> {
         if (!image) searched = true;
-        step((image ? "查找图片 · " : "联网检索 · ") + query);
+
         try {
           const provider = (process.env.SEARCH_PROVIDER || "bocha").trim().toLowerCase();
           const endpoint = process.env.SEARCH_URL || "https://api.bochaai.com/v1/web-search";
@@ -37,6 +38,7 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
           let pending=cache.get(query);
           if(!pending){
             if(searches>=policy.maxSearches)return "检索已结束，使用已有结果直接生成页面";
+            step((image ? "查找图片 · " : "联网检索 · ") + query);
             searches++;
             pending=(async()=>{
               const res=await fetch(endpoint,{
@@ -45,13 +47,21 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
                 headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
                 body:JSON.stringify({query,count:policy.searchCandidates,summary:true})
               });
+              if (!res.ok) {
+                const reason = res.status === 429 ? "服务限流" :
+                  res.status === 401 || res.status === 403 ? "服务拒绝访问" :
+                  "服务返回 HTTP " + res.status;
+                return {failure:reason};
+              }
               const body=await res.json();
-              if(!res.ok||!body.data)throw Error();
+              if(!body.data)return {failure:"服务未返回搜索数据"};
               return body.data;
             })();
             cache.set(query,pending);
           }
+          if(image)photoQueries.add(query);
           const data=await pending;
+          if (data.failure) return "检索失败 · " + data.failure;
           const list: Asset[] = [];
           for (const x of data[image ? "images" : "webPages"]?.value || []) {
             const url=httpsUrl(image?x.hostPageUrl:x.url);
@@ -86,9 +96,10 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
           update?.({ results: results.slice() });
           step("找到 " + list.length + " 条结果");
           return list.map(({ image, id, title, summary, url }) => ({id,title,summary,url,image}));
-        } catch {
+        } catch (error) {
           step("博查不可用，未核实资料");
-          return "检索失败，不得虚构来源或图片";
+          const timeout = error instanceof Error && error.name === "TimeoutError";
+          return timeout ? "检索失败 · 服务响应超时" : "检索失败 · 无法读取服务响应";
         }
   }
   function search(image:boolean) {
@@ -97,16 +108,22 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
       inputSchema:z.object({query:z.string().min(1).max(160),additionalQueries:z.array(z.string().min(1).max(160)).max(19).optional()}),
       execute:async({query,additionalQueries})=>{
         const queries=[...new Set([query,...(additionalQueries??[])].map(q=>q.trim()).filter(Boolean))];
-        const groups=await Promise.all(queries.map(q=>queryOne(q,image)));
+        // Bocha returns both channels in one response. When the network budget
+        // is spent, surface unused photos from this run with their original context.
+        const cachedOnly=image && searches>=policy.maxSearches && !queries.some(q=>cache.has(q));
+        const selected=cachedOnly?[...cache.keys()].filter(q=>!photoQueries.has(q)):queries;
+        if(!selected.length)return "检索已结束，使用已有结果直接生成页面";
+        if(cachedOnly)step("从本轮已有检索结果提取图片候选，请核对相关性");
+        const groups=await Promise.all(selected.map(q=>queryOne(q,image)));
         const found=groups.flatMap(g=>Array.isArray(g)?g:[]);
-        if(!found.length&&groups.some(g=>typeof g==="string"))return groups.filter(g=>typeof g==="string").join("；");
+        if(!found.length&&groups.some(g=>typeof g==="string"))return [...new Set(groups.filter(g=>typeof g==="string"))].join("；");
         // Keep source ids and URLs, and avoid duplicate sources within the batch.
         const unique=found.filter((a,i)=>found.findIndex(b=>image?b.image===a.image:b.url===a.url)===i);
-        return unique;
+        return cachedOnly?unique.map(item=>({...item,origin:"来自本轮已检索资料，未执行新查询，请核对相关性"})):unique;
       }
     });
   }
 
   return { searchWeb: search(false), searchImages: search(true),
-    get searched(){return searched}, get searches(){return searches} };
+    get hasCachedPhotosToInspect(){return cache.size>photoQueries.size}, get searched(){return searched}, get searches(){return searches} };
 }

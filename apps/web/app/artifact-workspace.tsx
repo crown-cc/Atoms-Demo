@@ -21,7 +21,7 @@ function nameOf(v:Version, project:Project){return v.filename || project.title.r
 function sizeOf(v:Version){return (new Blob([v.html]).size/1024).toFixed(1)+" KB";}
 export function ArtifactWorkspace({project,version,selectVersion,running,mode,setMode,activities,activityId,setActivityId,editVersion}:{
  project:Project;version:number;selectVersion:(n:number)=>void;running:boolean;
- mode:WorkspaceMode;setMode:(m:WorkspaceMode)=>void;activities:Activity[];activityId?:string;setActivityId:(id:string)=>void;editVersion:(index:number)=>void;
+ mode:WorkspaceMode;setMode:(m:WorkspaceMode)=>void;activities:Activity[];activityId?:string;setActivityId:(id:string | undefined)=>void;editVersion:(index:number)=>void;
 }) {
  const artifact=project.versions.at(version), number=version===-1?project.versions.length:version+1;
  const format=artifact?artifactFormat(artifact,project):"html";
@@ -77,6 +77,7 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
    </div>
    <button className="iconButton" aria-label="刷新预览" title="刷新预览" onClick={()=>setRevision(n=>n+1)}><RefreshCw size={16}/></button>
    <a className="iconButton" href={path+"/index.html"} title="下载 HTML" aria-label="下载 HTML" download><Download size={16}/></a>
+   {format==="docx"&&<a className="iconButton" href={path+"/document.md"} title="下载 Markdown" aria-label="下载 Markdown" download><FileCode2 size={16}/></a>}
    {format!=="html"&&<a className="iconButton" href={path+artifactDownload(format)} title={"下载 "+format.toUpperCase()} aria-label={"下载 "+format.toUpperCase()} download>{format==="pptx"?<Presentation size={16}/>:<FileText size={16}/>}</a>}
    {publication&&!expired&&<a className="iconButton" href={share} target="_blank" rel="noreferrer" title="打开已发布应用" aria-label="打开已发布应用"><ExternalLink size={16}/></a>}
   </div>}
@@ -98,6 +99,7 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
      <button className="iconButton" title="预览此版本" aria-label="预览此版本" onClick={()=>openVersion(i)}><Eye size={17}/></button>
      <button className="iconButton" title="基于此版本修改" aria-label="基于此版本修改" disabled={running} onClick={()=>editVersion(i===project.versions.length-1?-1:i)}><Pencil size={17}/></button>
      <a className="fileDownload" href={base+"/index.html"} download title="下载 HTML" aria-label="下载 HTML"><Download size={15}/><span>HTML</span></a>
+     {kind==="docx"&&<a className="fileDownload" href={base+"/document.md"} download title="下载 Markdown" aria-label="下载 Markdown"><FileCode2 size={15}/><span>MD</span></a>}
      {kind!=="html"&&<a className="fileDownload" href={base+artifactDownload(kind)} download title={"下载 "+kind.toUpperCase()} aria-label={"下载 "+kind.toUpperCase()}>{kind==="pptx"?<Presentation size={15}/>:<FileText size={15}/>}<span>{kind.toUpperCase()}</span></a>}
      {v.csv&&<a className="iconButton" href={"data:text/csv;charset=utf-8,%EF%BB%BF"+encodeURIComponent(v.csv)} download={nameOf(v,project).replace(/\.html$/i,".csv")} title="下载 CSV" aria-label="下载 CSV"><Table2 size={17}/></a>}
      </div>
