@@ -14,6 +14,7 @@ function publicInput(tool:string,value:unknown) {
  if(tool==="searchWeb"||tool==="searchImages") return {query:safeText(v.query,160),...(Array.isArray(v.additionalQueries)?{additionalQueries:v.additionalQueries.slice(0,20).map(q=>safeText(q,160))}:{})};
  if(tool==="loadSkill"||tool==="getIcons")return {names:Array.isArray(v.names)?v.names.slice(0,12).map(n=>safeText(n,80)):[]};
  if(tool==="getCurrentTime")return {timeZone:safeText(v.timeZone,80)??"UTC"};
+ if(tool==="readAttachment")return {id:safeText(v.id,80),offset:v.offset,length:v.length};
  if(tool==="askUser") return {question:safeText(v.question),fields:Array.isArray(v.fields)?v.fields.slice(0,3):[]};
  if(tool==="submitPlan") return {goal:safeText(v.goal),features:v.features,design:safeText(v.design),acceptance:v.acceptance};
  if(tool==="generateHtml"||tool==="patchHtml") return {summary:safeText(v.summary),...(Array.isArray(v.edits)?{edits:v.edits.length}:{}),...(typeof v.html==="string"?{htmlBytes:Buffer.byteLength(v.html)}:{})};
@@ -23,6 +24,7 @@ function publicResult(tool:string,value:unknown) {
  if((tool==="searchWeb"||tool==="searchImages") && Array.isArray(value)) return value.slice(0,10).map(item=>{
   const v=data(item);return {id:safeText(v.id,32),title:safeText(v.title),summary:safeText(v.summary),url:safeText(v.url,2048),image:safeText(v.image,2048)};
  });
+ if(tool==="readAttachment"){const v=data(value);return {id:safeText(v.id,80),name:safeText(v.name,180),offset:v.offset,nextOffset:v.nextOffset,totalLength:v.totalLength,error:safeText(v.error)};}
  if(tool==="loadSkill")return {loaded:(Array.isArray(data(value).skills)?data(value).skills as unknown[]:[]).map(s=>safeText(data(s).id,80))};
  if(tool==="getIcons")return {icons:(Array.isArray(data(value).icons)?data(value).icons as unknown[]:[]).map(s=>safeText(data(s).name,80))};
  if(tool==="getCurrentTime"){const v=data(value);return {iso:safeText(v.iso),timeZone:safeText(v.timeZone),date:safeText(v.date),time:safeText(v.time)};}

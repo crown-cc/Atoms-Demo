@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   ArrowUp,
+  Paperclip,
   PanelRight,
   LoaderCircle,
   PanelLeft,
@@ -78,6 +79,9 @@ export default function Home() {
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();
   const [answers, change] = useState<Answers>({});
+  const [files,setFiles]=useState<{name:string;content:string}[]>([]);
+  const [readingFiles,setReadingFiles]=useState(false);
+  const fileInput=useRef<HTMLInputElement>(null);
 
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("preview");
   const [reasoningPreview,setReasoningPreview]=useState<{project:string; excerpts:Record<string,string>}>();
@@ -251,7 +255,7 @@ export default function Home() {
       setActivityId(undefined);
       setReasoningPreview(undefined);
       setWorkspaceMode(loaded.versions.length?"preview":"activity");
-      input("");
+      input("");setFiles([]);
       location.hash = id;
       if (innerWidth <= 1080) toggle(false);
       select(-1);
@@ -295,6 +299,7 @@ export default function Home() {
     ok?: boolean,
     issue?: string,
     message = text,
+    attachments:typeof files=[],
   ) {
     const isCurrent = () => selected.current === project.id;
     const actionKey = kind === "cancel" ? undefined : project.id;
@@ -309,6 +314,7 @@ export default function Home() {
         issue,
         baseIndex: project.baseIndex,
         text: message,
+        ...(kind==="send"&&attachments.length?{attachments}:{}),
       });
       if (draftKey && isCurrent()) {
         try {
@@ -328,7 +334,7 @@ export default function Home() {
         return;
       }
       if (kind === "send") {
-        if (isCurrent()) { input(""); setReasoningPreview(undefined); }
+        if (isCurrent()) { input(""); setFiles([]); setReasoningPreview(undefined); }
       } else
         updateProject({ ...project, candidate: undefined, status: "running" });
       const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -389,7 +395,7 @@ export default function Home() {
     send(p?.question ? responseFor(p, answers, text) : text);
   }
   async function send(message = text) {
-    if (!message.trim() || busy || p?.candidate || p?.status === "running")
+    if (!message.trim() || busy || readingFiles || p?.candidate || p?.status === "running")
       return;
     const origin = p?.id ?? "";
     markPending(origin, true);
@@ -423,11 +429,11 @@ export default function Home() {
         status: "running",
         steps: [],
         activity: [],
-        history: [...project.history, { text: message, role: "user" }],
+        history: [...project.history, { text: message, role: "user", ...(files.length?{attachments:files}:{}) }],
       });
       setActivityId(undefined);
       if(!project.versions.length)setWorkspaceMode("activity");
-      await act(project, "send", undefined, undefined, message);
+      await act(project, "send", undefined, undefined, message, files);
     } catch {
       warn("无法连接服务");
     } finally {
@@ -435,8 +441,26 @@ export default function Home() {
     }
   }
   const running = busy || p?.status === "running";
+  async function addFiles(selectedFiles:FileList|null){
+    if(!selectedFiles||!selectedFiles.length)return;
+    const projectId=selected.current;setReadingFiles(true);
+    try {
+      const added=[] as typeof files;
+      for(const file of Array.from(selectedFiles)){
+        if(!/\\.(txt|md|csv|json)$/i.test(file.name)||file.size>48*1024||file.name.length>180)throw Error("仅支持小型 UTF-8 TXT、MD、CSV、JSON 附件");
+        const content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+        if(!content||content.includes("\\u0000"))throw Error("文件为空或不是 UTF-8 文本");
+        added.push({name:file.name,content});
+      }
+      const next=[...files,...added];
+      if(next.length>3||new Blob([JSON.stringify(next)]).size>48*1024)throw Error("每轮最多 3 个文本附件，合计不超过 48 KiB");
+      if(selected.current===projectId){setFiles(next);warn("");}
+    }catch(e){if(selected.current===projectId)warn(e instanceof Error?e.message:"附件读取失败");}finally{setReadingFiles(false);if(fileInput.current)fileInput.current.value="";}
+  }
   const box = (
     <div className="box">
+      <input ref={fileInput} type="file" hidden multiple accept=".txt,.md,.csv,.json" onChange={e=>void addFiles(e.currentTarget.files)}/>
+      {!!files.length&&<div className="attachedFiles">{files.map((f,i)=><span key={i}><Paperclip size={13}/>{f.name}<button type="button" aria-label={"移除 "+f.name} disabled={running} onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}><X size={13}/></button></span>)}</div>}
       <textarea
         ref={area}
         value={text}
@@ -456,6 +480,7 @@ export default function Home() {
         }
       />
       <footer>
+        <button type="button" className="pick" aria-label="添加文本附件" title="添加 TXT、MD、CSV、JSON" disabled={running||readingFiles} onClick={()=>fileInput.current?.click()}><Paperclip size={17}/></button>
         <button
           className="pick"
           disabled={busy}

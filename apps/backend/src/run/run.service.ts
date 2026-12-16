@@ -8,6 +8,7 @@ import { owner, read, save } from "../project/project.repository.js";
 import { reserveRun } from "./budget.js";
 import { limits as policyLimits } from "../config/limits.js";
 import type { Activity } from "@atoms/contracts";
+import {parseAttachments} from "../agent/context/attachments.js";
 
 export const live = new Map<string, Project>();
 export const active = new Map<string, AbortController>();
@@ -78,6 +79,8 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       .max(policy.promptLength)
       .safeParse(repair ? "repair" : b.text);
     if (!text.success) throw new BadRequestException();
+    let attachments:ReturnType<typeof parseAttachments>=[];
+    if(!repair){try{attachments=parseAttachments(b.attachments)}catch{throw new BadRequestException("仅支持最多 3 个 UTF-8 TXT、MD、CSV、JSON 文本附件，合计 JSON 体积不超过 48 KiB")}}
     const options = z
       .object({
         model: z.enum(["deepseek-flash", "deepseek-v4-pro"]).optional(),
@@ -110,7 +113,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       if (!Number.isInteger(index) || index < -1 || index >= p.versions.length)
         throw new BadRequestException();
       p.baseIndex = index === -1 ? undefined : index;
-      p.history.push({ role: "user", text: text.data });
+      p.history.push({ role: "user", text: text.data, ...(attachments.length?{attachments}:{}) });
       p.steps = [];
       p.activity = [];
     }

@@ -980,3 +980,5 @@ aside .brand { font-size: 22px; font-weight: 750; letter-spacing: -.8px; }
 .actionDialog footer .dangerAction { background: #a32c27; border-color: #a32c27; color: white; }
 .actionDialog footer .primaryAction { background: #222; border-color: #222; color: white; }
 .actionDialogError { color: #a32c27; font-size: 13px; }
+
+.attachedFiles{display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px}.attachedFiles span{display:inline-flex;align-items:center;gap:5px;border:1px solid #e3e3e0;border-radius:8px;padding:5px 8px;font-size:12px;max-width:100%;overflow-wrap:anywhere}.attachedFiles button{display:grid;place-items:center;padding:2px;background:none;border:0;cursor:pointer}
