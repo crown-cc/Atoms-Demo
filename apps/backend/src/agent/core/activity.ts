@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import type { Activity } from "@atoms/contracts";
 
 export type ActivitySink = (event: Activity) => void;
-type Chunk = {type:string;id?:string;toolCallId?:string;toolName?:string;input?:unknown;output?:unknown;error?:unknown;finishReason?:unknown;usage?:unknown};
+type Chunk = {type:string;id?:string;toolCallId?:string;toolName?:string;input?:unknown;output?:unknown;error?:unknown;finishReason?:unknown;usage?:unknown;text?:unknown;delta?:unknown};
 
 // Trace public business data only. Never forward raw prompts, HTML, reasoning,
 // model errors or arbitrary tool payloads to the browser.
@@ -33,6 +33,8 @@ export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=
  function emit(a:Activity){calls.set(a.id,a);sink?.({...a});}
  let round=0, roundKey:string|undefined;
  let reasoningKey:string|undefined, firstOutput:number|undefined, lastTick=0, deltas=0;
+ let noteKey:string|undefined,note="",noteCount=0,noteTick=0;
+ function finishNote(){if(!noteKey)return;const a=calls.get(noteKey);if(a?.status==="running")emit({...a,status:"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),result:note});noteKey=undefined;note="";}
  function finishReasoning(){if(!reasoningKey)return;const a=calls.get(reasoningKey);if(a?.status==="running")emit({...a,status:"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),summary:"模型推理阶段结束"});reasoningKey=undefined;}
  function consume(part:Chunk) {
   if(part.type==="start-step") {
@@ -50,9 +52,22 @@ export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=
     return;
   }
   if(part.type==="reasoning-end"){finishReasoning();return;}
+  // Only the model\u2019s public text channel may supply a user-facing execution note.
+  // Never use reasoning-delta or tool argument deltas as text.
+  if(roundKey&&part.type==="text-delta"){
+    finishReasoning();
+    const text=typeof part.text==="string"?part.text:typeof part.delta==="string"?part.delta:"";
+    if(!text)return;
+    if(!noteKey){noteKey=roundKey+":note:"+(++noteCount);note="";noteTick=0;emit({id:noteKey,role,tool:"modelNote",status:"running",startedAt:new Date(now()).toISOString()});}
+    note=(note+text).slice(0,800);
+    if(now()-noteTick>=500){const a=calls.get(noteKey)!;emit({...a,result:note});noteTick=now();}
+    return;
+  }
+  if(part.type==="text-end"){finishNote();return;}
+  if(part.type==="tool-input-start"||part.type==="tool-call")finishNote();
   if(part.type==="tool-input-start"||part.type==="text-start"||part.type==="tool-call")finishReasoning();
   if(part.type==="finish-step"&&roundKey){
-    finishReasoning();
+    finishReasoning();finishNote();
     const a=calls.get(roundKey);const usage=data(part.usage);
     if(a)emit({...a,status:part.finishReason==="length"||part.finishReason==="error"?"failed":"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),result:{...(firstOutput===undefined?{}:{firstOutputMs:Math.max(0,firstOutput-Date.parse(a.startedAt))}),finishReason:safeText(part.finishReason,80),inputTokens:typeof usage.inputTokens==="number"?usage.inputTokens:undefined,outputTokens:typeof usage.outputTokens==="number"?usage.outputTokens:undefined},summary:"模型回合 "+round});
     roundKey=undefined;return;

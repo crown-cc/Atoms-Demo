@@ -22,10 +22,11 @@ function artifact(version) {
  return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><nav><a href="#details">查看详情</a></nav><h1>计数工具 '+version+'</h1><output id="count">0</output><button id="increment">增加</button><div style="height:1200px"></div><section id="details"><h2>详情</h2><a href="#top">返回顶部</a></section><div style="height:900px"></div><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#increment").onclick=()=>{count++;render();window.appState.save({count})}})()</script></body></html>';
 }
 const mock=createServer(async(req,res)=>{
- for await(const _ of req){}
+ let body="";for await(const chunk of req)body+=chunk;
  const call=++calls;
- const tool=call===1?"loadSkill":call===2?"getIcons":"generateHtml";
- const args=call===1?{names:["frontend-design"]}:call===2?{names:["plus"]}:{html:artifact(call===3?1:2),summary:"计数工具已生成"};
+ const office=body.includes("演示交付验收");
+ const tool=office?"generateHtml":call===1?"loadSkill":call===2?"getIcons":"generateHtml";
+ const args=office?{format:"pptx",summary:"演示完成",html:'<!doctype html><html><head><title>演示交付验收</title></head><body><section data-slide><h2>演示标题</h2><p>正文</p></section><script>void 0;</script></body></html>'}:call===1?{names:["frontend-design"]}:call===2?{names:["plus"]}:{html:artifact(call===3?1:2),summary:"计数工具已生成"};
  res.setHeader("Content-Type","text/event-stream");
  const event=(delta,finish_reason=null)=>res.write("data: "+JSON.stringify({id:"browser-"+call,model:"deepseek-flash",created:1,choices:[{index:0,delta,finish_reason}]})+"\n\n");
  event({role:"assistant",tool_calls:[{index:0,id:"tool-"+call,type:"function",function:{name:tool,arguments:JSON.stringify(args)}}]});
@@ -135,6 +136,25 @@ try {
  await page.getByRole("button",{name:"关闭分享"}).click();
  await page.getByRole("button",{name:"文件",exact:true}).click();
  assert.equal(await page.locator(".fileCard").count(),2);
+ const officeId=await page.evaluate(async()=>{
+  const post=(path,body)=>fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const p=await (await post("/api/projects",{text:"演示交付验收"})).json();
+  const path="/api/projects/"+p.id+"/action";
+  const stream=await (await post(path,{run:p.run,text:"演示交付验收"})).text();
+  const result=JSON.parse(stream.trim().split("data: ").at(-1)).project;
+  if(result.candidate?.format!=="pptx")throw Error("Office fixture did not generate a PPTX version");
+  const saved=await (await post(path,{run:result.run,kind:"preview",ok:true})).json();
+  if(saved.versions[0]?.format!=="pptx")throw Error("PPTX version not saved");
+  return p.id;
+ });
+ await page.goto(webOrigin+"/#"+officeId);
+ await page.getByRole("button",{name:"文件",exact:true}).click();
+ await page.locator(".fileCard").getByText(/演示交付验收\.pptx/).waitFor();
+ const officeDownload=page.waitForEvent("download");
+ await page.locator(".fileCard").getByRole("link",{name:"下载 PPTX",exact:true}).click();
+ const ppt=await officeDownload;
+ assert.equal(ppt.suggestedFilename(),"演示交付验收.pptx");
+ await page.locator(".fileCard").getByRole("link",{name:"下载网页版 HTML",exact:true}).waitFor();
  await guest.close();await owner.close();
  console.log("PASS browser: capabilities, real tool event UI, interactive preview, persistence, download, version isolation, public share, update and revocation");
 } finally {

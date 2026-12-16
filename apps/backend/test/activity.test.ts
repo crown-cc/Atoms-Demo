@@ -41,3 +41,14 @@ test("streamed reasoning activity never exposes raw reasoning and reports first 
  assert.equal((events.at(-1)?.result as {firstOutputMs:number}).firstOutputMs,500);
  assert.doesNotMatch(JSON.stringify(events),/PRIVATE THOUGHT/);
 });
+
+test("public task notes stream independently of private reasoning",()=>{
+ let now=1000;const events:Activity[]=[];const trace=activityTracker("engineer",a=>events.push(a),()=>now);
+ trace.consume({type:"start-step"});
+ trace.consume({type:"reasoning-delta",text:"PRIVATE"});
+ trace.consume({type:"reasoning-end"});now+=600;
+ trace.consume({type:"text-delta",text:"先整理内容与版式。"});now+=600;
+ trace.consume({type:"text-end"});trace.consume({type:"finish-step",finishReason:"tool-calls"});
+ assert.equal(events.filter(e=>e.tool==="modelNote").at(-1)?.result,"先整理内容与版式。");
+ assert.doesNotMatch(JSON.stringify(events),/PRIVATE/);
+});
