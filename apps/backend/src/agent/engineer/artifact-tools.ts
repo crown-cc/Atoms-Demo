@@ -5,6 +5,7 @@ import { preparePage } from "../qa/validation.js";
 import { inspectArtifact } from "../../tasks.js";
 import { skillsFor } from "../../skills/index.js";
 import { artifactFilename } from "../../artifact/metadata.js";
+import { limits } from "../../config/limits.js";
 
 export function applyExactPatch(html:string, edits:{before:string;after:string}[]) {
   for(const {before,after} of edits) {
@@ -16,6 +17,7 @@ export function applyExactPatch(html:string, edits:{before:string;after:string}[
 }
 export function createArtifactTools(p:Project, base:Version|undefined, assets:Asset[], step:(s:string)=>void) {
   let failure="", writes=0;
+  const policy=limits();
   const skills=skillsFor(p);
   const generateHtml=tool({
         onInputStart() {
@@ -33,14 +35,14 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
               assets,
               (node) => skills.check(node, assets),
               step,
-              writes >= 2,
+              writes >= policy.maxWrites-1,
             );
             const csv = inspectArtifact(
               p.task,
               page.html,
               page.assets,
               assets,
-              base ? "" : p.history.find((m) => m.role === "user")?.text,
+              p.history.filter(m=>m.role==="user").map(m=>m.text).join("\n"),
             );
             p.candidate = { ...page, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
             step("网页结构与脚本语法通过检查");
@@ -54,7 +56,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
                   ? e.message
                   : "网页格式异常";
             step("校验未通过 · " + failure.slice(0, 100));
-            if (++writes < 3) step("正在修复 " + writes + "/2");
+            if (++writes < policy.maxWrites) step("正在修复 " + writes + "/" + (policy.maxWrites-1));
             return "请保留原有内容并修正后重新生成：" + failure;
           }
           return "等待预览";

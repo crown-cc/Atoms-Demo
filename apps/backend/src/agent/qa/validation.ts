@@ -1,6 +1,7 @@
 import type { Asset } from "@atoms/contracts";
 import { parse, serialize } from "parse5";
 import { parse as js } from "acorn";
+import { limits } from "../../config/limits.js";
 export function preparePage(
   html: string,
   assets: Asset[],
@@ -80,7 +81,7 @@ export function preparePage(
     node.childNodes?.forEach(walk);
   }
   if (
-    Buffer.byteLength(html) > 49152 ||
+    Buffer.byteLength(html) > limits().artifactBytes ||
     !/^<!doctype html>/i.test(html) ||
     !/<\/html>$/i.test(html)
   )
@@ -98,9 +99,9 @@ export function validate(html: string, inspect?: (node: any) => void) {
   if (
     !/^<!doctype html>/i.test(html.trim()) ||
     !/<\/html>$/i.test(html.trim()) ||
-    Buffer.byteLength(html) > 49152
+    Buffer.byteLength(html) > limits().artifactBytes
   )
-    throw Error("文档不完整或超过 48 KB");
+    throw Error("文档不完整或超过 "+Math.round(limits().artifactBytes/1024)+" KB");
   function walk(n: any) {
     if (
       ["iframe", "base", "object", "embed"].includes(n.tagName) ||

@@ -80,9 +80,8 @@ export function toolsFor(
   const tools: Name[] = [];
   if (state.limit) return ["generateHtml"] as Name[];
   if (state.ask) tools.push("askUser");
-  if (t?.id === "research" && !state.existing && !state.searched)
-    return [...tools, "searchWeb" as const];
-  if (t?.id !== "game") tools.push("searchWeb", "searchImages");
+  // Presets guide output format; tool choices follow the actual request, not a topic whitelist.
+  tools.push("searchWeb", "searchImages");
   tools.push("generateHtml");
   return tools;
 }
@@ -94,14 +93,6 @@ export function inspectArtifact(
   request = "",
 ) {
   if (!task) return;
-  if (
-    task.id === "research" &&
-    available.some((a) => !a.image) &&
-    !used.some((a) => !a.image)
-  )
-    throw Error(
-      "请使用已检索的相关网页 ID 标注来源，无法核实的内容请明确标为待核实",
-    );
   const rows: string[][] = [];
   let slides = 0,
     script = false;
@@ -120,8 +111,8 @@ export function inspectArtifact(
     n.childNodes?.forEach(walk);
   }
   walk(parse(html));
-  const pages = Number(request.match(/(?:^|[^0-9])([1-9]\d?)\s*页/)?.[1]);
-  if (task.id === "slides" && (slides < 2 || (pages > 1 && slides !== pages)))
+  const pages = Number([...request.matchAll(/(?:^|[^0-9])([1-9]\d?)\s*页/g)].at(-1)?.[1]);
+  if (task.id === "slides" && (slides < 1 || (pages > 0 && slides !== pages)))
     throw Error(
       "每页需独立 data-slide 标记，当前检测到 " + slides + " 页，请核对页数",
     );

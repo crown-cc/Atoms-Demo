@@ -163,7 +163,7 @@ test("both search tools share configured endpoint, auth and cache", async (t) =>
 
 import { skillsFor } from "../src/skills/index.js";
 
-test("UI skill keeps scene through follow-ups and enforces asset types", () => {
+test("UI skill follows user design and enforces asset types", () => {
   const p: Project = {
     id: "ui",
     title: "测试",
@@ -176,9 +176,9 @@ test("UI skill keeps scene through follow-ups and enforces asset types", () => {
     status: "running",
   };
   const skill = skillsFor(p);
-  assert.match(skill.instructions, /Travel\/Tourism/);
-  p.history.push({ role: "user", text: "改成任务清单" });
-  assert.match(skillsFor(p).instructions, /Productivity Tool/);
+  assert.match(skill.instructions, /按需求自主设计/);
+  p.plan={goal:"应用",features:[],design:"高对比度紫色主题",acceptance:[]};
+  assert.match(skillsFor(p).instructions, /高对比度紫色主题/);
   const assets = [
     { id: "ref", url: "https://example.com", title: "来源" },
     {

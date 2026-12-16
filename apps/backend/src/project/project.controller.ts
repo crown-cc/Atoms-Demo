@@ -7,6 +7,7 @@ import { wordDocument } from "../document.js";
 import { powerpoint } from "../presentation.js";
 import { resolveTask, presets } from "../tasks.js";
 import { standaloneHtml } from "../artifact/standalone.js";
+import { limits } from "../config/limits.js";
 import { attachment, filenameFor } from "../artifact/metadata.js";
 import { db } from "../db.js";
 import { owner, read, save } from "./project.repository.js";
@@ -103,7 +104,7 @@ export class ProjectController {
       .send(await wordDocument(v.html));
   }
   @Post("projects") async create(@Req() req: Request, @Body() body: any) {
-    const title = z.string().trim().min(1).max(3000).safeParse(body?.text);
+    const title = z.string().trim().min(1).max(limits().promptLength).safeParse(body?.text);
     if (!title.success) throw new BadRequestException();
     const p: Project = {
       id: randomUUID(),
@@ -115,12 +116,7 @@ export class ProjectController {
       run: "",
     };
     try {
-      p.task = resolveTask(
-        body.task ??
-          (/pptx?|幻灯片|演示文稿/i.test(title.data)
-            ? { id: "slides" }
-            : undefined),
-      );
+      p.task = resolveTask(body.task);
     } catch {
       throw new BadRequestException("无效的任务分类或选项");
     }

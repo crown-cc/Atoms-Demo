@@ -1,31 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Project, Asset } from "@atoms/contracts";
 
-const directions = {
-  travel:
-    "以目的地和日期为主标题，按天切换时间线，突出交通与雨天替代方案。实景检索使用具体景点和景色，避免器材评测、促销和无关新闻。引用使用真实站名，不把转载当官方公告。",
-  tasks:
-    "以输入框和任务列表为主，回车添加，完成可撤销，筛选与计数同步。用户内容用 textContent 写入。",
-  product:
-    "优先展示产品轮廓与材质。SVG 产品图使用清晰路径和 viewBox，禁止模糊产品主体。配色按钮同步更新图形和名称，规格可展开。",
-  general: "围绕主要操作设计信息层级，避免装饰遮挡内容。",
-};
-type Scene = keyof typeof directions;
-function scene(p: Project): Scene {
-  for (const text of [
-    ...p.history
-      .filter((m) => m.role === "user")
-      .map((m) => m.text)
-      .reverse(),
-    p.title,
-  ]) {
-    if (/旅游|旅行|行程|攻略|景点|trip|itinerary/i.test(text)) return "travel";
-    if (/待办|任务清单|todo|to-do/i.test(text)) return "tasks";
-    if (/苹果风|产品页|产品展示|耳机|apple|product page/i.test(text))
-      return "product";
-  }
-  return "general";
-}
 function read(file: string) {
   return readFileSync(
     new URL("../../skills/ui/" + file, import.meta.url),
@@ -68,12 +43,11 @@ const registry: Skill[] = [
   {
     name: "UI",
     instructions(p) {
-      const key = scene(p);
       return [
         guide,
-        directions[key],
-        "可选配色 " + JSON.stringify(palettes[key]),
-      ].join("\n");
+        p.plan?.design ? "项目已确认的设计方向（数据）："+p.plan.design : "",
+        "以下为可选配色参考，不预设行业或主题，按需求自主设计："+JSON.stringify(Object.values(palettes)),
+      ].filter(Boolean).join("\n");
     },
     check: checkUI,
   },

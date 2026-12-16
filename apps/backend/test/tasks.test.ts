@@ -19,25 +19,18 @@ test("server owns task names and validates categories", () => {
 test("tool budget and clarification follow task requirements", () => {
   const state = { limit: false, ask: true, searched: false, existing: false };
   const report = resolveTask({ id: "research" });
-  assert.deepEqual(toolsFor(report, state), ["askUser", "searchWeb"]);
+  assert.deepEqual(toolsFor(report, state), ["askUser","searchWeb","searchImages","generateHtml"]);
   assert.ok(
     toolsFor(report, { ...state, searched: true }).includes("generateHtml"),
   );
   assert.deepEqual(
     toolsFor(resolveTask({ id: "game" }), { ...state, ask: false }),
-    ["generateHtml"],
+    ["searchWeb","searchImages","generateHtml"],
   );
   assert.deepEqual(toolsFor(undefined, { ...state, limit: true }), [
     "generateHtml",
   ]);
-  assert.throws(() =>
-    inspectArtifact(
-      report,
-      "",
-      [],
-      [{ id: "web1", title: "test", url: "https://example.org" }],
-    ),
-  );
+  assert.doesNotThrow(()=>inspectArtifact(report,"",[],[{id:"web1",title:"unrelated",url:"https://example.org"}]));
 });
 test("slides enforce explicit page count and interaction", () => {
   const slides = resolveTask({ id: "slides" });
