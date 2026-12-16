@@ -45,3 +45,6 @@ pnpm build
 
 ### 校验边界
 HTML 完整性、可执行 JavaScript 语法、禁止外部依赖及嵌套页面仍为硬性检查。静态 JSON/JSON-LD 数据块不作为 JavaScript 解析。未知资源不猜测编号，保留内容并明确占位或待核实；远程图片失败不会阻止应用启动。交互脚本存在与否只是提示，实际功能需通过浏览器操作验收。独立 Office 导出仍检查结构与明确页数要求。
+
+### Experimental branch acceptance
+Check owner-only failed draft retention and explicit retry; failed HTML must never enter the public version list. Upload a UTF-8 TXT/MD/CSV/JSON file, remove/re-add it, submit, and verify filename persistence on reload. Confirm long text is not injected in full unless readAttachment is used, and public snapshots contain no attachment history. Office native exports preserve supported inline colors/images and text structure; manually inspect the actual exported Office files, not merely ZIP validity. Browser CI uses a fixture rather than a real DeepSeek request. Binary file parsing and high-fidelity screenshot output remain separate future work.

@@ -111,10 +111,11 @@ function blocks(node: Node): Block[] {
   const heading = /^h([1-6])$/.exec(tag);
   if (heading || ["p", "li", "blockquote", "figcaption", "pre"].includes(tag)) {
     const content = text(node).trim();
-    return content || inline(node).some(run=>run instanceof ImageRun)
+    const runs=inline(node);
+    return content || runs.some(run=>run instanceof ImageRun)
       ? [
           new Paragraph({
-            children:[...(tag==="li"?[new TextRun("• ")]:[]),...inline(node)],
+            children:[...(tag==="li"?[new TextRun("• ")]:[]),...runs],
             heading: heading ? headings[Number(heading[1]) - 1] : undefined,
             alignment:alignment(node),
           }),

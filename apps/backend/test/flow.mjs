@@ -44,7 +44,7 @@ try {
   assert.equal((await fetch(url + path)).status, 404);
   for (const ok of [true, false, true]) {
     const stream = await (
-      await post(path + "/action", { run: p.run, text: "fixture" })
+      await post(path + "/action", { run: p.run, text: "fixture", ...(p.versions.length===0?{attachments:[{name:"private.txt",content:"owner-only input"}]}:{}) })
     ).text();
     p = JSON.parse(stream.trim().split("data: ").at(-1)).project;
     assert.ok(p.candidate);
@@ -64,11 +64,15 @@ try {
       assert.equal(p.versions.length,1);
       p=await (await post(path+"/action",{kind:"preview",ok:false,run:p.run})).json();
       assert.equal(p.versions.length,1);
+      assert.ok(p.failedDraft?.version.html);
+      assert.match(p.status,/草稿已保留/);
     }
     assert.equal((await post(path + "/action", receipt)).status, 409);
   }
   const reopened=await (await fetch(url+path,{headers:{cookie}})).json();
   assert.equal(reopened.versions.length,2);
+  assert.equal(reopened.failedDraft,undefined);
+  assert.equal(reopened.history[0].attachments[0].content,"owner-only input");
   assert.ok(reopened.history.some(message=>message.activity?.some(
     item=>item.reasoningText==="fixture private analysis")));
   // Published snapshot is accessible without the owner's cookie and contains no history.
@@ -82,7 +86,7 @@ try {
   assert.equal(publicVersion.version,1);
   assert.ok(publicVersion.artifact.html);
   assert.equal(publicVersion.artifact.history,undefined);
-  assert.doesNotMatch(JSON.stringify(publicVersion),/fixture private analysis/);
+  assert.doesNotMatch(JSON.stringify(publicVersion),/fixture private analysis|owner-only input/);
   assert.equal((await fetch(url+path+"/publication",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({version:2})})).status,404);
   const updated=await (await post(path+"/publication",{version:2})).json();
   assert.equal(updated.slug,first.slug);

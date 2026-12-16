@@ -24,6 +24,7 @@ export function readAttachmentTool(p:Project){
   execute:async({id,offset,length})=>{
    const file=attachmentsFor(p).find(f=>f.id===id);
    if(!file)return {error:"附件不存在"};
+   if(offset>file.content.length)return {error:"附件读取位置超出范围"};
    const end=Math.min(offset+length,file.content.length);
    return {id,name:file.name,offset,content:file.content.slice(offset,end),nextOffset:end<file.content.length?end:null,totalLength:file.content.length};
   }

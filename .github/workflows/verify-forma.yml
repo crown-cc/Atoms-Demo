@@ -18,7 +18,7 @@ jobs:
           POSTGRES_DB: atoms_demo_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U atoms"
+          --health-cmd "pg_isready -U atoms -d atoms_demo_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -45,4 +45,4 @@ jobs:
       - name: Browser acceptance smoke test
         env:
           FORMA_PLAYWRIGHT_DIR: ${{ runner.temp }}/forma-browser
-        run: node apps/backend/test/browser-smoke.mjs
+        run: node --experimental-strip-types apps/backend/test/browser-smoke.mjs
