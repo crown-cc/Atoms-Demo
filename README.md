@@ -1,6 +1,6 @@
 # Forma · Atoms Demo
 
-使用 Next.js 工作台、NestJS API 和 PostgreSQL 持久化项目。工作台通过 SSE 接收 Agent 步骤，预览在受限 iframe 运行。首页的本地清单是独立示例，真实创建请求需要 DeepSeek。
+使用 Next.js 工作台、NestJS API 和 PostgreSQL 持久化项目。工作台通过 SSE 接收 Agent 步骤，预览在受限 iframe 运行。生成应用需要配置 DeepSeek，检索能力需要相应服务配置。
 
 ## 本地开发
 
@@ -44,7 +44,7 @@ docker compose -f deploy/compose.yml up -d
 
 ### 生成技能和自动修复
 
-后端在 `apps/backend/src/skills/index.ts` 注册技能。页面生成和修改时，`skillsFor` 按用户历史选择设计建议并注入模型上下文，生成后使用同一组技能逐节点检查 HTML。新增技能可注册 instructions 和可选的 check，无须修改模型工具。部署时保留与 dist 同级的 skills 目录。
+后端在 `apps/backend/src/skills/index.ts` 注册技能。页面生成和修改时，`skillsFor` 注入通用 UI 基线，`loadSkill` 根据 Agent 实际选择读取专业指南；通用产物校验独立执行，不受可选技能选择影响。部署时保留与 dist 同级的 skills 目录。
 
 UI 规则在 `apps/backend/skills/ui/SKILL.md`。配色摘自 [UI UX Pro Max colors.csv](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/src/ui-ux-pro-max/data/colors.csv) 第 1、16、33、37 号方案，保留同目录 MIT LICENSE。运行时仅读本地数据，没有下载或执行第三方脚本。用户指定的设计优先。
 
@@ -54,14 +54,53 @@ UI 规则在 `apps/backend/skills/ui/SKILL.md`。配色摘自 [UI UX Pro Max col
 
 首页显示五个快捷入口。点击填入示例，再点切换示例，输入过的自定义内容会保留。也可直接输入需求。创建项目时由后端从 `GET /api/presets` 使用的目录解析分类，保存到项目。后续回答和修改沿用该分类。历史项目未选择分类时使用通用流程。
 
-一个 ToolLoopAgent 共享上下文、工具、运行预算和预览沙箱。`apps/backend/src/tasks.ts` 集中定义交付要求、每步可用工具和验收规则。UI Skill 负责视觉和通用检查。用户无需提前配置所有参数。缺少关键条件时，askUser 暂停本轮，保存问题，用户可点选、多选或手填。未提交的回答只在当前标签页暂存。
+复杂初始需求可由 Product Agent 制定计划，Engineer Agent 通过统一工具注册和预算策略完成生成。`apps/backend/src/tasks.ts` 定义分类交付要求与格式校验。UI Skill 负责视觉和通用检查。用户无需提前配置所有参数。缺少关键条件时，askUser 暂停本轮，保存问题，用户可点选、多选或手填。未提交的回答只在当前标签页暂存。
 
 | 类型 | 执行与交付 |
 | --- | --- |
-| 深度调研 | 新建时先澄清或检索。有网页候选时检查引用编号，内容是否支持结论仍需核实。 |
+| 深度调研 | 按需澄清或检索。检查引用编号，内容是否支持结论仍需核实。 |
 | 文档表格 | 生成可打印 HTML 与静态表格，检查列数并导出 CSV。 |
 | 幻灯片 | 生成 HTML 演示，检查页数、标题和脚本。预览通过后可按版本下载 PPTX。导出将静态标题和正文重排为可编辑文字，不包含网页图片、动画或脚本。 |
 | 交互网页 | 使用通用网页工具，保留版本和预览状态。 |
-| 小游戏 | 不开放外部检索，检查交互脚本。具体玩法仍需试玩验收。 |
+| 小游戏 | 按需检索，检查交互脚本。具体玩法仍需试玩验收。 |
 
-校验失败时把具体原因交回模型修正。生成中仅展示草稿文本，校验通过后才进入隔离预览。工具调用记录与最终来源分开展示，避免把检索候选当成实际引用。
+校验失败时把具体原因交回模型修正。生成中展示结构化工具事件，校验通过后才进入隔离预览。工具调用记录与最终来源分开展示，避免把检索候选当成实际引用。
+
+## Workspace refactor (2026-12-16)
+
+Forma stays a single-file HTML/CSS/JS builder, not a cloud IDE. The desktop workspace remains visible throughout clarification, generation and failed edits; files are deliverables rather than a source editor. The user explicitly publishes an approved version to a stable public `/s/:slug` URL. The public route reads only a version snapshot and executes it in the existing opaque-origin iframe sandbox; visitor state is local and isolated from the owner's preview. Run the database migrations before using publication. HTML exports include a standalone appState bridge and image mapping.
+
+Backend entrypoint now bootstraps AppModule; project access, run lifecycle, publication, and the artifact builder are separate modules. The agent orchestrator routes complex initial tasks through a distinct Product Agent (structured plan or clarification), then an Engineer tool loop with research tools, design skills, deterministic QA validation, and bounded repair. Simple edits skip planning and can use exact-match patches. QA is currently static and startup validation, not a claim of full automated functional browser tests. No virtual project filesystem, terminal or arbitrary dependency installation is introduced.
+
+Use `pnpm test` for backend regression cases. `test/flow.mjs` additionally checks public snapshot access, ownership, updating the stable URL, and revocation. Publication must be migrated and deployed before links work online.
+
+The public demo has configurable single-process generation quotas (`MAX_ACTIVE_RUNS`, `MAX_DAILY_RUNS`, `MAX_SESSION_DAILY_RUNS`). They count attempted runs, including repair, and reset on restart; they are not exact model billing limits.
+
+### Configurable runtime and execution details
+- Agent tool activity is emitted from the actual SDK stream and archived in assistant messages. The UI shows tool inputs, sanitized outputs, duration and status, not hidden chain-of-thought or raw HTML.
+- Search and skill selection no longer filter by hard-coded demo subject words. Presets remain optional examples and output-format hints; tools are available based on runtime budget.
+- Artifact names are derived from generated HTML titles with safe fallbacks. Public links may expire after 7 or 30 days, or remain until revoked.
+- Run database migrations when upgrading an existing database. Local tsx development also runs pending migrations automatically. A localhost link is not internet-accessible.
+- See `apps/backend/.env.example` for execution, search and artifact budget settings. `API_ORIGIN` optionally overrides Next.js's local API proxy target.
+
+## 内置能力与测试范围
+
+- `src/tools/registry.ts` 统一组装工程 Agent 可调用工具与运行阶段策略；`GET /api/capabilities` 提供只读能力目录，工作台可查看 Tools 与 Skills。
+- `src/skills/index.ts` 管理本地可信 Markdown。UI 基础规范始终生效，其余 Frontend Design、UI/UX Design Knowledge、Web Interface Guidelines 由 Agent 按需通过 loadSkill 加载。三个指南为本项目原创精简规则，不声称完整集成第三方 Skill；原有 UI UX Pro Max 配色资料保留原授权。
+- getCurrentTime 返回真实时区时间；getIcons 返回本地原创通用 SVG，零网络与额外运行依赖。可选能力占用现有 Agent 步数预算，不增加独立规划模型。
+- 无用户上传技能、脚本运行、云端工程构建或额外数据库表。详见 [验收指南](docs/acceptance.md)。
+
+### Navigation and export formats
+Preview and public sharing use the same sandbox runtime. Fragment-only links scroll within the artifact rather than resolving against the host route; application event handlers retain priority. Standalone HTML preserves native fragment behavior and inserts its storage bridge inside the parsed document head. The UI baseline documents sticky navigation and anchor requirements. Chromium smoke coverage includes preview, public share and downloaded-file anchors.
+
+Presentation and Document are built-in, original format-specific guides automatically included for explicit slide/document categories. PPTX currently extracts editable slide titles/body text into a native fixed layout; DOCX converts semantic headings, paragraphs and tables. Neither is a faithful HTML-to-Office visual renderer. PDF download is not implemented; browser print is a possible next step, not an advertised export capability.
+
+Native export uses optional validated six-digit color metadata (forma:theme-background, forma:theme-foreground, forma:theme-accent). PPTX supports standard, cover, and explicit two-column layouts; DOCX uses A4, heading styles, basic bold/italic and repeated table headings. Existing artifacts without metadata use neutral defaults. Versions may declare a format (html/pptx/docx) through the existing generation tool, so explicitly requested Office outputs need not rely on a manually selected preset. No extra model call, dependency or database migration is required. PDF remains a browser-print/manual export workflow; no server-side PDF endpoint is advertised.
+
+### Generation latency and validation
+The original model/effort defaults (high for new sessions) and execution budgets (8 steps, 4 search queries, 3 write attempts) are restored. Product planning uses the same selected model and effort. No application-level HTML byte limit or forced output-token limit is applied; obsolete MAX_ARTIFACT_BYTES, AGENT_MAX_OUTPUT_TOKENS and PLANNER_MAX_OUTPUT_TOKENS entries are ignored. Model/provider limits and existing deployment concurrency/rate/timeout controls still apply. HTML completeness, script syntax and sandbox safety checks remain. A complete failed draft is eligible for local patching. Independent searches can be submitted in a batch using additionalQueries, executed concurrently within the existing query budget, with in-flight requests shared by query. Model step telemetry reports real duration and available usage without exposing raw reasoning or prompts. No claim of a specific real-model latency is made without measurement.
+
+### Delivery labels and live execution
+HTML remains the visible, previewable artifact. Office requests offer explicit HTML and PPTX/DOCX downloads side by side, backed by the same version. Export is still on demand using the existing native Office exporter, not arbitrary HTML-to-Office visual conversion. Model round and reasoning phase events report first streamed output latency, duration, received chunks and usage when supplied by the provider. Private reasoning and raw HTML are not transmitted in execution details. Skills already in the baseline are not requested again in the generation prompt. Navigation guidance uses measured sticky header height and consistent scrollspy offsets rather than fixed offsets or a viewport-center observer. Existing generated application scripts are not silently rewritten.
+
+The original Forma SVG mark lives in `apps/web/app/icon.svg` and is reused by the sidebar and assistant identity; Next serves it as favicon. No external image or font dependency.

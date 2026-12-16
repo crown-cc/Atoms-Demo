@@ -29,7 +29,7 @@ import {parseEnv} from "node:util";
 import {readFileSync} from "node:fs";
 const env=parseEnv(readFileSync("apps/backend/.env","utf8"));
 if(!env.DEEPSEEK_API_KEY || !(env.SEARCH_API_KEY||env.BOCHA_API_KEY))throw Error("缺少后端密钥");
-for(const k of ["DEEPSEEK_API_KEY","DEEPSEEK_MODEL","DEEPSEEK_BASE_URL","SEARCH_PROVIDER","SEARCH_URL","SEARCH_API_KEY","BOCHA_API_KEY"]){
+for(const k of ["DEEPSEEK_API_KEY","DEEPSEEK_MODEL","DEEPSEEK_BASE_URL","SEARCH_PROVIDER","SEARCH_URL","SEARCH_API_KEY","BOCHA_API_KEY","AGENT_MAX_STEPS","AGENT_MAX_SEARCH_CALLS","AGENT_MAX_WRITE_ATTEMPTS","AGENT_TIMEOUT_MS","SEARCH_TIMEOUT_MS","SEARCH_CANDIDATE_LIMIT","SEARCH_RESULT_LIMIT","MAX_PROMPT_LENGTH","MAX_REQUESTS_PER_MINUTE","MAX_ACTIVE_RUNS","MAX_DAILY_RUNS","MAX_SESSION_DAILY_RUNS"]){
  if(env[k])console.log(k+"="+JSON.stringify(env[k]).replaceAll("$","$$$$"));
 }
 JS

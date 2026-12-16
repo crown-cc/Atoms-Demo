@@ -163,7 +163,7 @@ test("both search tools share configured endpoint, auth and cache", async (t) =>
 
 import { skillsFor } from "../src/skills/index.js";
 
-test("UI skill keeps scene through follow-ups and enforces asset types", () => {
+test("UI skill follows user design and enforces asset types", () => {
   const p: Project = {
     id: "ui",
     title: "测试",
@@ -176,9 +176,9 @@ test("UI skill keeps scene through follow-ups and enforces asset types", () => {
     status: "running",
   };
   const skill = skillsFor(p);
-  assert.match(skill.instructions, /Travel\/Tourism/);
-  p.history.push({ role: "user", text: "改成任务清单" });
-  assert.match(skillsFor(p).instructions, /Productivity Tool/);
+  assert.match(skill.instructions, /按需求自主设计/);
+  p.plan={goal:"应用",features:[],design:"高对比度紫色主题",acceptance:[]};
+  assert.match(skillsFor(p).instructions, /高对比度紫色主题/);
   const assets = [
     { id: "ref", url: "https://example.com", title: "来源" },
     {
@@ -271,4 +271,18 @@ test("context keeps original preferences and selected artifact, excludes trace a
   assert.equal(ctx.history.length, 6);
   assert.equal(ctx.current?.html, "selected");
   assert.doesNotMatch(JSON.stringify(ctx), /private logs|irrelevant/);
+});
+
+test("generation can select Office output without a preset and retain it during edits",async t=>{
+ process.env.DEEPSEEK_API_KEY="fixture";
+ const html='<!doctype html><html><body><h1>报告</h1><p>正文</p></body></html>';
+ let n=0;
+ t.mock.method(globalThis,"fetch",async()=>Response.json({id:"format",created:1,model:"deepseek-flash",choices:[{index:0,finish_reason:"tool_calls",message:{role:"assistant",content:null,tool_calls:[{id:"f"+n,type:"function",function:{name:"generateHtml",arguments:JSON.stringify({html,summary:"完成",...(n++===0?{format:"docx"}:{})})}}]}}],usage:{prompt_tokens:10,completion_tokens:10,total_tokens:20}}));
+ const p:Project={id:"format",title:"报告",history:[{role:"user",text:"生成 Word 报告"}],versions:[],steps:[],status:"running"};
+ await build(p,AbortSignal.timeout(5000),()=>{});
+ assert.equal(p.candidate?.format,"docx");
+ p.versions.push(p.candidate!);delete p.candidate;
+ p.history.push({role:"user",text:"修改排版"});
+ await build(p,AbortSignal.timeout(5000),()=>{});
+ assert.equal(p.candidate?.format,"docx");
 });

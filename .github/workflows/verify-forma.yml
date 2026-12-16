@@ -1,0 +1,48 @@
+name: Verify Forma
+on:
+  push:
+    branches: ["master", "20261216-forma-agent-workspace"]
+  pull_request:
+    branches: ["master"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: atoms
+          POSTGRES_PASSWORD: atoms_test
+          POSTGRES_DB: atoms_demo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U atoms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://atoms:atoms_test@127.0.0.1:5432/atoms_demo_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm type-check
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm --filter @atoms/backend migration:run
+      - run: node test/flow.mjs
+        working-directory: apps/backend
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/forma-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/forma-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser acceptance smoke test
+        env:
+          FORMA_PLAYWRIGHT_DIR: ${{ runner.temp }}/forma-browser
+        run: node apps/backend/test/browser-smoke.mjs

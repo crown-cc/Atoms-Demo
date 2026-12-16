@@ -7,8 +7,10 @@ import {
   TableCell,
   TableRow,
   WidthType,
+  TextRun,
 } from "docx";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
+import {exportTheme} from "./artifact/export-theme.js";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Block = Paragraph | Table;
@@ -47,14 +49,24 @@ function text(node: Node): string {
   return children(node).map(text).join("");
 }
 
+function inline(n:Node,style:{bold?:boolean;italics?:boolean}={}):TextRun[]{
+ if("value" in n)return n.value?[new TextRun({text:n.value,...style})]:[];
+ if("tagName" in n){
+  if(ignored.has(n.tagName)||n.attrs.some(a=>a.name==="hidden"))return [];
+  if(n.tagName==="br")return [new TextRun({break:1})];
+  if(n.tagName==="img")return [new TextRun({text:n.attrs.find(a=>a.name==="alt")?.value??"",italics:true})];
+  style={...style,...(["strong","b"].includes(n.tagName)?{bold:true}:{}),...(["em","i"].includes(n.tagName)?{italics:true}:{})};
+ }
+ return children(n).flatMap(c=>inline(c,style));
+}
 function rows(node: Node): TableRow[] {
   if ("tagName" in node && node.tagName === "tr") {
     const cells = children(node).flatMap((cell) =>
       "tagName" in cell && ["th", "td"].includes(cell.tagName)
-        ? [new TableCell({ children: [new Paragraph(text(cell).trim())] })]
+        ? [new TableCell({children:[new Paragraph({children:inline(cell,{bold:cell.tagName==="th"})})],...(cell.tagName==="th"?{shading:{fill:"EEF2F5"}}:{})})]
         : [],
     );
-    return cells.length ? [new TableRow({ children: cells })] : [];
+    return cells.length ? [new TableRow({ children: cells,tableHeader:children(node).some(c=>"tagName" in c&&c.tagName==="th") })] : [];
   }
   return children(node).flatMap(rows);
 }
@@ -83,7 +95,7 @@ function blocks(node: Node): Block[] {
     return content
       ? [
           new Paragraph({
-            text: tag === "li" ? "• " + content : content,
+            children:[...(tag==="li"?[new TextRun("• ")]:[]),...inline(node)],
             heading: heading ? headings[Number(heading[1]) - 1] : undefined,
           }),
         ]
@@ -93,7 +105,15 @@ function blocks(node: Node): Block[] {
 }
 
 export function wordDocument(html: string) {
-  return Packer.toBuffer(
-    new Document({ sections: [{ children: blocks(parse(html)) }] }),
-  );
+  const theme=exportTheme(html);
+  // Paper documents intentionally use a light canvas; apply accent only when readable on white.
+  const accent=exportTheme('<meta name="forma:theme-accent" content="#'+theme.accent+'">').accent;
+  return Packer.toBuffer(new Document({
+    styles:{default:{
+      document:{run:{font:"Microsoft YaHei",size:22,color:"202124"},paragraph:{spacing:{after:140,line:340}}},
+      heading1:{run:{color:accent,size:36,bold:true},paragraph:{spacing:{before:280,after:180},keepNext:true}},
+      heading2:{run:{color:accent,size:28,bold:true},paragraph:{spacing:{before:220,after:140},keepNext:true}},
+    }},
+    sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1080,bottom:1080,left:1080,right:1080}}},children:blocks(parse(html))}]
+  }));
 }

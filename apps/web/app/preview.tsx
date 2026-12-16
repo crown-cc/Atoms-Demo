@@ -1,5 +1,6 @@
 import type { Version } from "@atoms/contracts";
 import { useEffect, useRef, useState } from "react";
+import {previewDocument} from "./artifact-runtime";
 
 export function Preview({
   v,
@@ -50,54 +51,8 @@ export function Preview({
     }
     window.addEventListener("message", receive);
     const timer = setTimeout(() => finish(false), 10000);
-    const script = `(()=>{
-let value=JSON.parse(decodeURIComponent("${encodeURIComponent(localStorage.getItem(key) || "null")}"))
-const send=(type,value)=>parent.postMessage({nonce:"${nonce}",type,value},"*")
-const entries=new Map(JSON.parse(decodeURIComponent("${encodeURIComponent(localStorage.getItem(key + ":storage") || "[]")}")))
-function persist(){send("storage",JSON.stringify(Array.from(entries)))}
-Object.defineProperty(window,"localStorage",{value:{
-get length(){return entries.size},key:i=>Array.from(entries.keys())[i]??null,
-getItem:name=>entries.get(String(name))??null,
-setItem(name,v){entries.set(String(name),String(v));persist()},
-removeItem(name){entries.delete(String(name));persist()},
-clear(){entries.clear();persist()}
-}})
-window.appState={load:async()=>value,save:x=>{value=x;send("save",JSON.stringify(x))}}
-addEventListener("error",()=>send("error"))
-addEventListener("unhandledrejection",()=>send("error"))
-addEventListener("DOMContentLoaded",()=>{const images=${JSON.stringify(Object.fromEntries(v.assets.filter((a) => a.image).map((a) => [a.id, a.image]))).replaceAll("<", "\\u003c")};
-const photos=Array.from(document.querySelectorAll("img[data-asset-id]"))
-const loads=photos.map(img=>new Promise(resolve=>{
-  img.loading="eager"
-  img.onload=()=>resolve(img.naturalWidth>0)
-  img.onerror=()=>{
-    img.hidden=true;img.style.display="none"
-    const note=document.createElement("span")
-    note.textContent=img.alt||"图片暂不可用"
-    img.after(note)
-    resolve(false)
-  }
-  const src=images[img.dataset.assetId]
-  if(src)img.src=src
-  else img.onerror()
-}))
-if(photos.length)setTimeout(()=>send("image"),8500)
-Promise.all(loads).then(results=>setTimeout(()=>send(results.every(Boolean)?"ready":"image"),350))
-})
-})()`;
-    const csp =
-      "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; img-src data: " +
-      v.assets
-        .filter((a) => a.image)
-        .map((a) => new URL(a.image!).origin)
-        .join(" ");
-    const doc =
-      '<!doctype html><meta http-equiv="Content-Security-Policy" content="' +
-      csp +
-      '"><meta name="referrer" content="no-referrer"><script>' +
-      script +
-      "</script>" +
-      v.html.replace(/^<!doctype html>/i, "");
+    const stored = (name:string,fallback:string) => { try { const value=localStorage.getItem(name); if(value===null)return fallback; JSON.parse(value);return value; } catch { return fallback; } };
+    const doc=previewDocument(v,nonce,stored(key,"null"),stored(key+":storage","[]"));
     const mount = setTimeout(() => {
       el.srcdoc = doc;
     }, 0);

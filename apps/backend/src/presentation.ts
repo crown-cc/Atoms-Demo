@@ -1,5 +1,6 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { createRequire } from "node:module";
+import {exportTheme} from "./artifact/export-theme.js";
 const PptxGenJS: typeof import("pptxgenjs").default = createRequire(
   import.meta.url,
 )("pptxgenjs");
@@ -34,7 +35,8 @@ function textOf(n: Node, omit?: Node): string {
     ? "\n" + body + "\n"
     : body;
 }
-export function extractSlides(html: string) {
+type SlideContent={title:string;lines:string[];layout?:"cover"|"two-column";columns?:string[]};
+export function extractSlides(html: string):SlideContent[] {
   const root = parse(html);
   let nodes = elements(root, (n) => attr(n, "data-slide") !== undefined);
   if (!nodes.length)
@@ -56,7 +58,12 @@ export function extractSlides(html: string) {
       throw Error(
         "第 " + (i + 1) + " 页缺少可导出的文字，请使用静态标题和正文",
       );
-    return { title, lines };
+    const layout=attr(node,"data-slide-layout");
+    const columns=elements(node,n=>attr(n,"data-slide-column")!==undefined).map(c=>textOf(c,heading).trim());
+    const normalize=(value:string)=>value.replace(/\s+/g," ").trim();
+    // Do not lose text that sits outside the explicit column containers.
+    const complete=columns.length===2&&normalize(columns.join(" "))===normalize(lines.join(" "));
+    return {title,lines,...(layout==="cover"?{layout:"cover" as const}:layout==="two-column"&&complete?{layout:"two-column" as const,columns}:{})};
   });
 }
 export async function powerpoint(html: string) {
@@ -67,12 +74,13 @@ export async function powerpoint(html: string) {
   deck.author = "Forma";
   deck.title = pages[0].title;
   const width = 13.333;
-  pages.forEach(({ title, lines }, index) => {
+  const theme=exportTheme(html);
+  pages.forEach(({ title, lines, layout, columns }, index) => {
     const page = deck.addSlide();
-    const dark = index === 0;
-    const fg = dark ? "F4FBFA" : "122C31",
-      accent = dark ? "81E6C3" : "08795D";
-    page.background = { color: dark ? "102E33" : "F8FBFA" };
+    const fg=theme.foreground, accent=theme.accent;
+    page.background={color:theme.background};
+    const cover=layout==="cover";
+    const twoColumns=layout==="two-column"&&columns?.length===2;
     const base = {
       fontFace: "Microsoft YaHei",
       lang: "zh-CN",
@@ -87,7 +95,7 @@ export async function powerpoint(html: string) {
       fill: { color: accent },
       line: { transparency: 100 },
     });
-    page.addText("FORMA    /    " + String(index + 1).padStart(2, "0"), {
+    page.addText(String(index + 1).padStart(2, "0") + " / " + String(pages.length).padStart(2,"0"), {
       ...base,
       x: 0.8,
       y: 0.48,
@@ -100,32 +108,32 @@ export async function powerpoint(html: string) {
     page.addText(title, {
       ...base,
       x: 0.78,
-      y: 0.97,
+      y: cover?1.6:0.97,
       w: 11.8,
       h: 1.32,
-      fontSize: title.length > 26 ? 27 : 34,
+      fontSize: cover?(title.length>26?34:42):(title.length>26?27:34),
       bold: true,
       color: fg,
     });
     page.addShape(deck.ShapeType.line, {
       x: 0.8,
-      y: 2.5,
+      y: cover?3.12:2.5,
       w: 11.7,
       h: 0,
       line: { color: accent, width: 1 },
     });
     const body = lines.join("\n");
-    page.addText(body, {
-      ...base,
-      x: 0.8,
-      y: 2.77,
-      w: 11.7,
-      h: 3.92,
-      valign: "top",
-      fontSize: lines.length > 8 || body.length > 200 ? 15 : 19,
-      paraSpaceAfter: 6,
-      color: fg,
-    });
+    if(twoColumns && columns){
+      columns.forEach((column,i)=>page.addText(column,{
+        ...base,x:0.8+i*6.05,y:2.77,w:5.65,h:3.92,valign:"top",
+        fontSize:column.length>150?15:19,paraSpaceAfter:6,color:fg
+      }));
+    }else{
+      page.addText(body,{
+        ...base,x:0.8,y:cover?3.5:2.77,w:11.7,h:cover?2.9:3.92,valign:"top",
+        fontSize:lines.length>8||body.length>200?15:19,paraSpaceAfter:6,color:fg
+      });
+    }
     page.addText(index + 1 + " / " + pages.length, {
       ...base,
       x: 10.5,

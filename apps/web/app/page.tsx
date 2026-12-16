@@ -16,8 +16,9 @@ import {
   X,
   Square,
   ArrowUpRight,
+  Blocks,
 } from "lucide-react";
-import type { Task, Project, Model, Effort } from "@atoms/contracts";
+import type { Task, Project, Model, Effort, Activity } from "@atoms/contracts";
 import {
   responseFor,
   type Answers,
@@ -25,7 +26,11 @@ import {
   Trace,
   Sources,
 } from "./workspace";
-import { SourceView } from "./source-view";
+import { ArtifactWorkspace, type WorkspaceMode } from "./artifact-workspace";
+import {artifactName} from "./artifact-format";
+import {FormaMark} from "./brand";
+import { ActivityTimeline } from "./activity";
+import { Capabilities } from "./capabilities";
 import { Templates } from "./templates";
 import { Preview } from "./preview";
 const models = {
@@ -50,10 +55,7 @@ async function request(path = "", data?: object) {
         }
       : { cache: "no-store" },
   );
-  if (!r.ok)
-    throw Error(
-      r.status === 429 ? "请求过于频繁，请稍后再试" : "请刷新项目后重试",
-    );
+  if(!r.ok){const body=await r.text();let message=body;try{const json=JSON.parse(body);message=Array.isArray(json.message)?json.message.join("；"):json.message}catch{};throw Error(message&&message.length<300?message:"请求失败（HTTP "+r.status+"）");}
   return r;
 }
 export default function Home() {
@@ -63,7 +65,6 @@ export default function Home() {
     [list, recent] = useState<Project[]>([]),
     [pending, setPending] = useState<Record<string, boolean>>({}),
     [error, warn] = useState(""),
-    [tab, show] = useState(0),
     [ver, select] = useState(-1),
     [drawer, toggle] = useState(false),
     [compact, narrow] = useState(false);
@@ -74,6 +75,13 @@ export default function Home() {
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();
   const [answers, change] = useState<Answers>({});
+  const [capabilityOpen,setCapabilityOpen]=useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("preview");
+  const [activityId, setActivityId] = useState<string>();
+  const activities = [...(p?.history.flatMap(m=>m.activity??[])??[]),...(p?.activity??[])];
+  function inspectActivity(id:string){setActivityId(id);setWorkspaceMode("activity");view(true);}
+  function openVersion(index:number){select(index);setWorkspaceMode("preview");view(true);}
+  function editVersion(index:number){openVersion(index);requestAnimationFrame(()=>area.current?.focus());}
 
   const selected = useRef<string | undefined>(undefined);
   const snapshots = useRef(new Map<string, Project>());
@@ -215,11 +223,12 @@ export default function Home() {
       if (loaded.model) choose(loaded.model);
       think(loaded.effort || "off");
       view(undefined);
+      setActivityId(undefined);
+      setWorkspaceMode(loaded.versions.length?"preview":"activity");
       input("");
       location.hash = id;
       if (innerWidth <= 1080) toggle(false);
       select(-1);
-      show(0);
       warn("");
     } catch {
       if (selected.current === id) {
@@ -260,9 +269,8 @@ export default function Home() {
         if (isCurrent()) {
           if (kind === "cancel") input("");
           if (next.status === "idle") {
-            if (kind === "preview" && ok && panel === undefined) view(true);
             select(-1);
-            show(0);
+            setWorkspaceMode("preview");
           }
         }
         return;
@@ -273,6 +281,7 @@ export default function Home() {
         updateProject({ ...project, candidate: undefined, status: "running" });
       const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
+      let streamRun: string | undefined;
       while (true) {
         const part = await reader.read();
         if (part.done) break;
@@ -284,16 +293,29 @@ export default function Home() {
           const event = JSON.parse(row.slice(6));
           const prev = snapshots.current.get(project.id) ?? project;
           if (prev.status === "已停止") continue;
+          if (event.run) {
+            if (streamRun && streamRun !== event.run) continue;
+            streamRun = event.run;
+            if (prev.run !== project.run && prev.run !== streamRun) continue;
+            updateProject({ ...prev, run: streamRun });
+            continue;
+          }
+          if (!streamRun || prev.run !== streamRun || (event.runId && event.runId !== streamRun)) continue;
           if (event.project) {
             updateProject(event.project);
             if (isCurrent() && event.project.question) view(undefined);
-          } else if (event.run) updateProject({ ...prev, run: event.run });
-          else if (event.patch)
+          } else if (event.activity) {
+            const activity=event.activity as Activity;
+            const items=[...(prev.activity??[])];
+            const index=items.findIndex(a=>a.id===activity.id);
+            if(index<0)items.push(activity);else items[index]=activity;
+            updateProject({...prev,activity:items});
+          } else if (event.patch)
             updateProject({
               ...prev,
               progress: { ...prev.progress, ...event.patch },
             });
-          else updateProject({ ...prev, steps: [...prev.steps, event.text] });
+          else if (typeof event.text === "string") updateProject({ ...prev, steps: [...prev.steps, event.text] });
         }
       }
     } catch (e) {
@@ -311,14 +333,9 @@ export default function Home() {
   async function send(message = text) {
     if (!message.trim() || busy || p?.candidate || p?.status === "running")
       return;
-    if (message.length > 3000) {
-      warn("本轮内容超过 3000 字，请精简补充内容");
-      return;
-    }
     const origin = p?.id ?? "";
     markPending(origin, true);
     warn("");
-    show(0);
     try {
       const current: Project =
         p || (await (await request("", { text: message, task })).json());
@@ -347,8 +364,11 @@ export default function Home() {
         ...project,
         status: "running",
         steps: [],
+        activity: [],
         history: [...project.history, { text: message, role: "user" }],
       });
+      setActivityId(undefined);
+      if(!project.versions.length)setWorkspaceMode("activity");
       await act(project, "send", undefined, undefined, message);
     } catch {
       warn("无法连接服务");
@@ -472,21 +492,8 @@ export default function Home() {
   );
   const v = p?.versions.at(ver);
   const tracking = p && p.status !== "idle";
-  const live = running && !p?.question && !p?.candidate;
-  const sources = live && !!p?.progress?.results?.length;
-  const available = !!v || live;
-  const visible = available && (panel ?? (!compact && !p?.question));
-  const activeTab = v
-    ? tab === 3 && !live
-      ? 0
-      : tab
-    : tab === 2 && sources
-      ? 2
-      : 3;
-  const versionNumber = p ? (ver === -1 ? p.versions.length : ver + 1) : 0;
-  const versionPath = p
-    ? `/api/projects/${p.id}/versions/${versionNumber}`
-    : "";
+  const available = !!p;
+  const visible = !!p && (!compact || panel === true);
   const matches = list.filter((item) =>
     item.title.toLowerCase().includes(filter.trim().toLowerCase()),
   );
@@ -498,6 +505,7 @@ export default function Home() {
     );
   return (
     <>
+      <Capabilities open={capabilityOpen} close={()=>setCapabilityOpen(false)}/>
       <div
         className={
           "shell " + (drawer ? "expanded " : "") + (visible ? "split" : "solo")
@@ -509,7 +517,7 @@ export default function Home() {
             <aside>
               <div className="row">
                 <a href="/" className="brand">
-                  <GalleryVerticalEnd size={22} />
+                  <FormaMark size={26} />
                   Forma
                 </a>
                 <button aria-label="收起侧栏" onClick={() => toggle(false)}>
@@ -530,6 +538,7 @@ export default function Home() {
                 />
                 <kbd>⌘K</kbd>
               </label>
+              <button className="capabilityEntry" onClick={()=>setCapabilityOpen(true)}><Blocks size={18}/>平台能力</button>
               <small>最近对话</small>
               <div className="list">
                 {matches.map((item) => (
@@ -538,7 +547,7 @@ export default function Home() {
                     key={item.id}
                     onClick={() => openProject(item.id)}
                   >
-                    <span>{item.title}</span>
+                    <GalleryVerticalEnd size={15} className="projectListIcon"/><span>{item.title}</span>
                     {(pending[item.id] ||
                       ["running", "waiting_preview"].includes(item.status)) && (
                       <em
@@ -570,24 +579,19 @@ export default function Home() {
                 <a href="/" aria-label="新建对话">
                   <SquarePen size={19} />
                 </a>
+                <button aria-label="平台能力" onClick={()=>setCapabilityOpen(true)}><Blocks size={19}/></button>
               </>
             )}
-            <span>{p?.title || "Forma"}</span>
+            <span className="projectTitle">{p?<GalleryVerticalEnd size={17}/>:<FormaMark size={24}/>} {p?.title || "Forma"}</span>
             {p?.task && <small className="taskBadge">{p.task.name}</small>}
-            {available && (
+            {available && compact && (
               <button
                 className="switch"
                 aria-expanded={visible}
                 onClick={() => view(!visible)}
               >
                 <PanelRight size={17} />
-                {visible
-                  ? compact
-                    ? "对话"
-                    : "收起工作台"
-                  : v
-                    ? "查看作品"
-                    : "打开工作台"}
+                {visible ? "对话" : "应用预览"}
               </button>
             )}
           </header>
@@ -617,13 +621,17 @@ export default function Home() {
             <article>
               <div className="chat">
                 <div className="messages">
-                  {p.history.map((m, i) =>
-                    p.question && i === p.history.length - 1 ? null : (
-                      <p className={m.role} key={i}>
-                        {m.text}
-                      </p>
-                    ),
-                  )}
+                  {p.history.map((m,i)=>(
+                    <div key={i} className={"messageBlock "+m.role+"Block"}>
+                      {m.role==="assistant"&&<div className="agentIdentity"><FormaMark size={26}/><b>Forma</b></div>}
+                      {!!m.activity?.length&&<ActivityTimeline events={m.activity} selected={activityId} onSelect={inspectActivity}/>}
+                      {!(p.question && i===p.history.length-1)&&<p className={m.role}>{m.text}</p>}
+                      {m.version && p.versions[m.version-1] && <button className="artifact versionCard" onClick={()=>openVersion(m.version===p.versions.length?-1:m.version!-1)}>
+                        <GalleryVerticalEnd size={20}/><span><b>{artifactName(p.versions[m.version-1],p,"html")}</b><small>HTML · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
+                      </button>}
+                    </div>
+                  ))}
+                  {!!p.activity?.length&&<ActivityTimeline events={p.activity} selected={activityId} onSelect={inspectActivity}/>}
                   {p.question ? (
                     <Clarify
                       key={p.run}
@@ -645,21 +653,16 @@ export default function Home() {
                               : p.status}
                         </div>
                       )}
-                      <Trace steps={p.steps} />
-                      {!tracking && v && (
-                        <button
-                          className="artifact"
-                          onClick={() => {
-                            select(-1);
-                            show(0);
-                            view(true);
-                          }}
-                        >
-                          <GalleryVerticalEnd size={19} />
-                          查看作品 · 版本 {p.versions.length}
+                      {!p.activity?.length && !p.history.some(m=>m.activity?.length) && p.steps.length > 0 && <Trace steps={p.steps} />}
+                      {p.versions.map((artifact, i) => !p.history.some(m=>m.version===i+1) && (
+                        <button className={"artifact versionCard " + ((ver === i || (ver === -1 && i === p.versions.length - 1)) ? "selectedVersion" : "")}
+                          key={i} onClick={() => openVersion(i === p.versions.length - 1 ? -1 : i)}>
+                          <GalleryVerticalEnd size={22} />
+                          <span><b>{artifactName(artifact,p,"html")} · v{i + 1}</b><small>{artifact.summary}</small></span>
                           <ArrowUpRight size={16} />
                         </button>
-                      )}
+                      ))}
+                      {!!v?.assets.length && <details className="trace"><summary>参考资料</summary><Sources assets={v.assets}/></details>}
                       {tracking && !running && !p.candidate && (
                         <button onClick={retry}>重新生成</button>
                       )}
@@ -674,116 +677,7 @@ export default function Home() {
                 )}
                 {box}
               </div>
-              <div className="work">
-                <nav>
-                  {[
-                    v ? "预览" : "",
-                    v ? "源码" : "",
-                    v?.assets?.length
-                      ? "来源"
-                      : !v && sources
-                        ? "检索结果"
-                        : "",
-                    live ? "实时进度" : "",
-                  ].map(
-                    (s, i) =>
-                      s && (
-                        <button
-                          className={activeTab === i ? "on" : ""}
-                          key={s}
-                          onClick={() => show(i)}
-                        >
-                          {s}
-                        </button>
-                      ),
-                  )}
-                  {v && (
-                    <div className="downloads" aria-label="作品下载">
-                      <a download href={versionPath + "/index.html"}>
-                        下载 HTML
-                      </a>
-                      {(p.task?.id === "slides" ||
-                        /data-slide(?:\s|=|>)|aria-roledescription=["']幻灯片|class=["']slide[\s"']/i.test(
-                          v.html,
-                        )) && (
-                        <a download href={versionPath + "/slides.pptx"}>
-                          下载 PPTX
-                        </a>
-                      )}
-                      {p.task?.id === "document" && (
-                        <a download href={versionPath + "/document.docx"}>
-                          下载 DOCX
-                        </a>
-                      )}
-                      {v.csv && (
-                        <a
-                          download="table.csv"
-                          href={
-                            "data:text/csv;charset=utf-8,%EF%BB%BF" +
-                            encodeURIComponent(v.csv)
-                          }
-                        >
-                          下载 CSV
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  {v && (
-                    <select
-                      value={ver}
-                      aria-label="选择作品版本"
-                      onChange={(e) => {
-                        select(+e.target.value);
-                        show(0);
-                      }}
-                    >
-                      {p.versions.map((_, i) => (
-                        <option
-                          key={i}
-                          value={i === p.versions.length - 1 ? -1 : i}
-                        >
-                          版本 {i + 1}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </nav>
-                {v && (
-                  <div className="view" hidden={activeTab !== 0}>
-                    <Preview v={v} id={p.id} readonly={ver !== -1} />
-                  </div>
-                )}
-                {v && activeTab === 1 && (
-                  <SourceView
-                    html={v.html}
-                    download={versionPath + "/index.html"}
-                  />
-                )}
-                {live && activeTab === 3 && (
-                  <div
-                    className="liveProgress"
-                    role="log"
-                    aria-label="任务进展"
-                  >
-                    {p.steps.length ? (
-                      <ol>
-                        {p.steps.map((step, i) => (
-                          <li key={i}>{step}</li>
-                        ))}
-                      </ol>
-                    ) : (
-                      <p>正在理解需求…</p>
-                    )}
-                  </div>
-                )}
-                {available &&
-                  activeTab === 2 &&
-                  ((v?.assets ?? p.progress?.results)?.length ? (
-                    <Sources assets={v?.assets ?? p.progress?.results ?? []} />
-                  ) : (
-                    <center>本版本未引用外部资料</center>
-                  ))}
-              </div>
+              <ArtifactWorkspace key={p.id} project={p} version={ver} selectVersion={select} running={running} mode={workspaceMode} setMode={setWorkspaceMode} activities={activities} activityId={activityId} setActivityId={setActivityId} editVersion={editVersion} />
             </article>
           )}
         </div>

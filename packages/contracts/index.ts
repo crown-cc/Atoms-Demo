@@ -13,8 +13,18 @@ export type Asset = {
   summary?: string;
 };
 export type Field = { label: string; options: string[]; multiple?: boolean };
+export type ActivityStatus = "running" | "completed" | "failed";
+export type Activity = {
+  id: string; role: "product" | "engineer" | "runtime"; tool: string;
+  status: ActivityStatus; startedAt: string; durationMs?: number;
+  input?: unknown; result?: unknown; summary?: string;
+};
 export type Progress = { draft?: string; summary?: string; results?: Asset[] };
+export type ArtifactFormat = "html" | "pptx" | "docx";
 export type Version = {
+  format?: ArtifactFormat;
+  filename?: string;
+  createdAt?: string;
   csv?: string;
   parent?: number;
   steps?: string[];
@@ -24,13 +34,16 @@ export type Version = {
 };
 export type Model = "deepseek-flash" | "deepseek-v4-pro";
 export type Effort = "off" | "low" | "high" | "max";
+export type ProductPlan = { goal:string; features:string[]; design:string; acceptance:string[] };
 export type Project = {
+  plan?: ProductPlan;
   task?: Task;
   model?: Model;
   effort?: Effort;
   id: string;
   title: string;
-  history: { role: string; text: string }[];
+  history: { role: string; text: string; activity?: Activity[]; version?: number }[];
+  activity?: Activity[];
   versions: Version[];
   question?: string;
   fields?: Field[];

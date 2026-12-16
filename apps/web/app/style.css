@@ -732,3 +732,151 @@ button.primary {
     animation: none;
   }
 }
+
+/* Artifact-first workspace: layout is independent of the agent lifecycle. */
+body { background: #f5f5f4; }
+.shell .body { background: #f5f5f4; }
+aside { background: #efefed; border-color: #e7e7e4; }
+article { gap: 10px; padding: 0 10px 10px; grid-template-columns: minmax(310px, 40fr) minmax(0, 60fr); }
+.chat { background: #fff; border: 1px solid #e8e8e5; border-radius: 14px; padding: 10px; }
+.chat .box { border-radius: 15px; box-shadow: 0 2px 8px #00000008; }
+.artifactWorkspace { border-color:#e5e5e2; border-radius: 14px; }
+.workspaceNav, .workspaceToolbar { display:flex; align-items:center; gap:4px; padding:8px 12px; flex:none; border-bottom:1px solid #ededeb; }
+.workspaceSpacer { flex:1; }
+.workspaceNav .publishButton { background:#4654db; color:white; }
+.workspaceToolbar select { max-width:160px; }
+.workspaceToolbar button[aria-pressed=true] { background:#efeffd; color:#4654db; }
+.workspaceNotice { display:flex; align-items:center; gap:8px; color:#666; font-size:12px; background:#f8f8f6; padding:7px 12px !important; flex:none; }
+.workspaceEmpty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:#757575; text-align:center; }
+.workspaceEmpty b { color:#303030; font-size:17px; }
+.previewViewport { background:#f4f4f3; display:flex; justify-content:center; padding:8px; overflow:hidden; }
+.previewViewport[hidden] { display:none; }
+.previewCanvas { flex:1; min-width:0; width:100%; height:100%; background:white; border-radius:8px; overflow:hidden; position:relative; }
+.mobileViewport .previewCanvas { flex:none; width:min(390px,100%); border:1px solid #ddd; }
+.artifactFiles a { justify-content:space-between; text-decoration:none; border:1px solid #e6e6e3; margin-bottom:8px; }
+.artifactFiles span { color:#666; font-size:12px; }
+.versionCard { width:100%; margin:8px 0; background:#fafaf9; }
+.versionCard span { flex:1; min-width:0; }
+.versionCard small { overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.selectedVersion { border-color:#a6a9eb; background:#f4f4ff; }
+.sharePanel { flex:none; border-bottom:1px solid #eee; background:#f8f8ff; }
+.sharePanel .row { height:auto; gap:4px; }
+.sharePanel input { flex:1; min-width:0; background:#fff; border:1px solid #ddd; border-radius:6px; padding:6px; }
+@media(max-width:740px) { article { grid-template-columns:100%; padding:0 8px 8px; } .chat { padding:8px; } .workspaceToolbar select { max-width:120px; } }
+
+/* Consistent application chrome and compact, accessible controls. */
+:root{--forma-bg:#f5f5f4;--forma-line:#e6e6e3;--forma-muted:#73736f;--forma-accent:#343fcd;--forma-radius:10px}
+body{color:#242424;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #777fe0;outline-offset:2px}
+button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
+.projectTitle{display:flex;align-items:center;gap:8px}
+.projectTitle svg,.projectListIcon{color:#777}
+aside .list button{font-size:13px;gap:8px;border-radius:7px}
+aside .brand{font-weight:750;letter-spacing:-.8px}
+.chat .messages{padding:18px 14px;line-height:1.75}
+.agentIdentity{display:flex;align-items:center;gap:8px;font-size:13px;color:#303030;margin:20px 0 10px}
+.agentIdentity svg{background:#eeeeff;color:var(--forma-accent);border-radius:6px;box-sizing:content-box;padding:5px}
+.messages .assistant{margin:8px 0 14px}
+.messages .user{border-radius:14px;background:#eef0f8}
+.workspaceNav{height:52px;padding:0 14px;gap:8px}
+.workspaceNav .workTab{height:52px;border-radius:0;border-bottom:2px solid transparent;padding:0 10px;color:#767672;font-size:13px;font-weight:550;white-space:nowrap}
+.workspaceNav .workTab:hover{background:#f8f8f7}
+.workspaceNav .workTab.current{border-color:#242424;color:#222}
+.actionButton,.iconButton{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--forma-line);border-radius:8px;padding:7px 11px;font-size:13px;font-weight:550;white-space:nowrap;background:#fff;text-decoration:none!important}
+.iconButton{height:32px;width:32px;padding:0;border-color:transparent;color:#5d5d59}
+.iconButton:hover,.actionButton:hover{background:#f2f2f0}
+.primaryAction,.primaryAction:hover{background:#242424;color:white;border-color:#242424}
+.primaryAction:hover{background:#414141}
+.workspaceToolbar{padding:8px 12px;min-height:48px;gap:5px;overflow-x:auto}
+.artifactTitle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;min-width:0}
+.artifactTitle span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:200px}
+.workspaceToolbar select{font-size:12px;background:#f4f4f3;border-radius:6px;padding:5px;flex:none}
+.deviceSwitch{display:flex;align-items:center;background:#f4f4f3;border-radius:8px;padding:2px;gap:1px}
+.deviceSwitch .iconButton[aria-pressed=true]{background:#fff;color:#222;box-shadow:0 1px 3px #0001}
+.activityTimeline{margin:10px 0 16px;padding:2px 0}
+.activityHeading{display:flex;gap:6px;align-items:center;color:var(--forma-muted);font-size:12px;padding:5px 8px}
+.activityHeading span{margin-left:auto}
+.activityRow{width:100%;text-align:left;display:flex;gap:10px;padding:9px 10px;border:1px solid transparent;border-radius:8px;color:#666}
+.activityRow span{flex:1;min-width:0}
+.activityRow b{display:block;font-size:13px;color:#333;font-weight:550}
+.activityRow small{padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.activityRow.activeActivity{border-color:#d5d7dc;background:#f1f2f5}
+.activityDone{color:#57856b}
+.activityFailed{color:#b64c40}
+.spin{animation:processing-spin 1.2s linear infinite}
+.activityDetail{flex:1;min-height:0;overflow:auto;padding:22px!important;background:#fafaf9}
+.detailHeader{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.detailHeader h2,.filesHeading h2,.dialogTitle h2{font-size:17px;letter-spacing:-.3px;margin:5px 0;font-weight:650}
+.detailHeader small{font-size:12px}
+.activityStatus{font-size:12px;padding:4px 9px;border-radius:20px;background:#ececea;color:#666;white-space:nowrap}
+.activityStatus.completed{background:#e9f1eb;color:#39684a}
+.activityStatus.failed{background:#fbe9e5;color:#a74436}
+.detailMeta{display:flex;align-items:center;gap:7px;color:#777;font-size:12px;padding:12px 0}
+.detailMeta span{margin-left:auto}
+.detailSection{border:1px solid var(--forma-line);background:#fff;border-radius:10px;padding:14px;margin:10px 0}
+.detailSection h3{font-size:13px;margin:0 0 12px;color:#666}
+.detailSection p{white-space:pre-wrap;margin:0;font-size:14px;overflow-wrap:anywhere}
+.toolJson{margin:0;padding:12px;border-radius:6px;background:#f5f5f4;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px}
+.toolResult{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid #eee}
+.toolResult:last-child{border:0}
+.toolResult img{width:70px;height:56px;object-fit:cover;border-radius:6px}
+.toolResult div{flex:1;min-width:0}
+.toolResult a{font-size:13px;padding:0;text-decoration:none!important}
+.toolResult small{margin-top:6px;overflow-wrap:anywhere}
+.detailNavigation{display:flex;gap:8px;justify-content:flex-end}
+.detailNavigation button{border:1px solid #ddd;background:#fff;border-radius:8px;font-size:12px}
+.filesHeading{display:flex;align-items:center;justify-content:space-between;padding:5px 2px 12px}
+.artifactFiles{flex:1;padding:16px!important;background:#fafaf9}
+.fileCard{display:flex;align-items:center;gap:10px;border:1px solid var(--forma-line);border-radius:10px;padding:12px;background:white;margin-bottom:10px}
+.fileIcon{padding:10px;background:#eeeafa;color:#7956c5;border-radius:8px;display:flex}
+.fileInfo{flex:1;min-width:0}
+.fileInfo b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fileInfo b span{color:#777;font-weight:400}
+.fileInfo small{font-size:11px}
+.fileCard a{border:0;margin:0;padding:0}
+.shareDialog{border:1px solid var(--forma-line);border-radius:16px;width:min(460px,calc(100vw - 32px));padding:24px;color:#222;box-shadow:0 16px 64px #0002}
+.shareDialog::backdrop{background:#0005}
+.dialogTitle{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:20px}
+.dialogTitle small{overflow-wrap:anywhere}
+.shareLabel{padding:0;margin:0 0 9px;font-size:13px;font-weight:600}
+.validitySwitch{display:flex;background:#f1f1ef;border-radius:9px;padding:4px;gap:4px}
+.validitySwitch button{flex:1;justify-content:center;border-radius:6px;padding:8px;font-size:13px;color:#777}
+.validitySwitch button[aria-pressed=true]{background:#242424;color:white}
+.shareNote,.localNote{font-size:12px;color:#777;line-height:1.6}
+.fullButton{width:100%;margin-top:12px;padding:12px}
+.existingLink{border:1px solid #e6e6e3;border-radius:9px;padding:10px;margin-top:12px}
+.existingLink input{width:100%;border:1px solid #ddd;border-radius:6px;padding:8px;font-size:12px;margin:8px 0}
+.linkActions{display:flex;gap:5px;flex-wrap:wrap}
+.dangerAction{font-size:12px;color:#b33a31;margin-left:auto}
+.inlineError{display:flex;gap:8px;align-items:center;background:#fff0eb;color:#a83e35;border-radius:8px;padding:10px;font-size:13px;margin:8px}
+.inlineError span{flex:1}
+.localNote{margin-top:10px}
+@media(max-width:740px){.workspaceNav{gap:1px;padding:0 7px}.workspaceNav .workTab{font-size:12px;padding:0 6px;gap:4px}.artifactTitle span{max-width:95px}.workspaceToolbar{padding:6px}.fileCard{flex-wrap:wrap}.fileInfo{min-width:100px}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+
+.capabilityEntry{gap:9px;width:100%;justify-content:flex-start;font-size:14px}
+.capabilityDialog{width:min(530px,calc(100vw - 32px));max-height:min(720px,calc(100dvh - 32px));overflow:auto}
+.capabilityDialog .dialogTitle h2{display:flex;align-items:center;gap:8px}
+.capabilityDialog .validitySwitch button{display:flex;align-items:center;gap:7px}
+.capabilityList{display:flex;flex-direction:column;gap:8px}
+.capabilityItem{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--forma-line);border-radius:10px;padding:12px;background:#fff}
+.capabilityIcon{display:flex;padding:9px;border-radius:8px;background:#f0f0ee;color:#646460}
+.capabilityText{flex:1;min-width:0}
+.capabilityText b{font-size:14px;display:block}
+.capabilityText small{font-size:11px;color:#797974}
+.capabilityText p{font-size:12px;line-height:1.55;color:#646460;margin:5px 0 0}
+.capabilityTag{font-size:11px;white-space:nowrap;background:#f1f1ef;color:#686862;padding:4px 7px;border-radius:5px}
+
+/* Brand asset and artifact actions: one alignment system for anchors and buttons. */
+.formaMark{display:block;flex:none;object-fit:contain}
+.brand{gap:8px;align-items:center}
+.agentIdentity .formaMark{border-radius:7px}
+.fileCard{align-items:center;gap:12px;flex-wrap:nowrap}
+.fileIcon{display:grid;place-items:center;width:44px;height:44px;padding:0;flex:0 0 44px}
+.fileIcon svg,.fileActions svg,.workspaceToolbar .iconButton svg{display:block;flex:none}
+.fileActions{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:none}
+.fileActions .iconButton,.workspaceToolbar .iconButton{display:inline-grid;place-items:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;padding:0;margin:0;line-height:1;text-decoration:none}
+.fileActions .fileDownload{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 8px;border:1px solid var(--forma-line);border-radius:7px;line-height:1;font-size:11px;font-weight:600;white-space:nowrap;text-decoration:none;color:#53534f;background:#fff}
+.fileActions .fileDownload:hover{background:#f2f2f0;color:#222}
+@media(max-width:1200px){.fileCard{flex-wrap:wrap}.fileActions{margin-left:auto;flex-wrap:wrap;max-width:100%}}
+@media(max-width:520px){.fileActions{flex-basis:100%;justify-content:flex-end}.fileInfo{min-width:0}}
