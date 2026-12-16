@@ -10,9 +10,15 @@ class CreateProjects1788000000000 {
     throw Error("Manual rollback required");
   }
 }
+class CreatePublications1788000000001 {
+  async up(q: QueryRunner) {
+    await q.query("CREATE TABLE atoms_publications(slug uuid PRIMARY KEY, project_id uuid NOT NULL UNIQUE REFERENCES atoms_projects(id) ON DELETE CASCADE, version integer NOT NULL, artifact jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now())");
+  }
+  async down(q: QueryRunner) { await q.query("DROP TABLE atoms_publications"); }
+}
 export const db = new DataSource({
   type: "postgres",
   url: process.env.DATABASE_URL,
-  migrations: [CreateProjects1788000000000],
+  migrations: [CreateProjects1788000000000, CreatePublications1788000000001],
   synchronize: false,
 });

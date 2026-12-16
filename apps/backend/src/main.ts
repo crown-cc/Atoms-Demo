@@ -1,3 +1,5 @@
+import { PublicationController } from "./publication/publication.controller.js";
+import { standaloneHtml } from "./artifact/standalone.js";
 import { wordDocument } from "./document.js";
 import { powerpoint } from "./presentation.js";
 import { resolveTask, presets } from "./tasks.js";
@@ -17,7 +19,8 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { owner, read, save } from "./project/project.repository.js";
 import { db } from "./db.js";
 import { build, GenerationFailure } from "./agent.js";
 import type { Project } from "@atoms/contracts";
@@ -25,37 +28,6 @@ import { z } from "zod";
 const live = new Map<string, Project>();
 const active = new Map<string, AbortController>();
 const limits = new Map<string, number[]>();
-function owner(req: Request) {
-  const cookie =
-    req.headers.cookie?.match(/(?:^|; )atoms=([a-f0-9-]{36})/)?.[1] ||
-    randomUUID();
-  req.res!.cookie("atoms", cookie, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 86400000 * 60,
-  });
-  req.res!.set("Cache-Control", "no-store");
-  return createHash("sha256").update(cookie).digest("hex");
-}
-async function read(id: string, key: string): Promise<Project> {
-  if (!z.uuid().safeParse(id).success) throw new NotFoundException();
-  const p = (
-    await db.query("select body from atoms_projects where id=$1 and owner=$2", [
-      id,
-      key,
-    ])
-  )[0]?.body;
-  if (!p) throw new NotFoundException();
-  return p;
-}
-async function save(p: Project, key: string, run: string) {
-  const [, n] = await db.query(
-    "update atoms_projects set body=$1,updated=now() where id=$2 and owner=$3 and body->>'run'=$4",
-    [p, p.id, key, run],
-  );
-  if (!n) throw new ConflictException();
-}
 @Controller("api")
 class Api {
   @Get("health") async health() {
@@ -133,7 +105,7 @@ class Api {
           "Content-Disposition":
             'attachment; filename="Forma-v' + version + '.html"',
         })
-        .send(v.html);
+        .send(standaloneHtml(v, p.id));
       return;
     }
     if (filename !== "document.docx" || p.task?.id !== "document")
@@ -326,7 +298,7 @@ class Api {
     }
   }
 }
-@Module({ controllers: [Api] })
+@Module({ controllers: [Api, PublicationController] })
 class App {}
 await db.initialize();
 const app = await NestFactory.create(App);
