@@ -1,5 +1,6 @@
 export default {
   output: "standalone",
+  devIndicators: false,
   async rewrites() {
     return [
       {

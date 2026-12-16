@@ -1,3 +1,6 @@
+import { wordDocument } from "./document.js";
+import { powerpoint } from "./presentation.js";
+import { resolveTask, presets } from "./tasks.js";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import {
@@ -59,9 +62,12 @@ class Api {
     await db.query("select 1");
     return { ok: true };
   }
+  @Get("presets") presets() {
+    return presets;
+  }
   @Get("projects") list(@Req() req: Request) {
     return db.query(
-      "select id,body->>'title' as title from atoms_projects where owner=$1 order by updated desc limit 40",
+      "select id,body->>'title' as title,body->>'status' as status from atoms_projects where owner=$1 order by updated desc limit 40",
       [owner(req)],
     );
   }
@@ -71,14 +77,75 @@ class Api {
   ) {
     const key = owner(req),
       p = await read(id, key);
-    const snapshot=live.get(id);
-    if(p.status==="running"&&snapshot?.run===p.run&&snapshot?.status==="running")
-      return {...snapshot,candidate:undefined,question:undefined,fields:undefined};
+    const snapshot = live.get(id);
+    if (
+      p.status === "running" &&
+      snapshot?.run === p.run &&
+      snapshot?.status === "running"
+    )
+      return {
+        ...snapshot,
+        candidate: undefined,
+        question: undefined,
+        fields: undefined,
+      };
     if (p.status === "running" && !active.has(p.id)) {
       p.status = "执行中断，请重试";
       await save(p, key, p.run!);
     }
     return p;
+  }
+  @Get("projects/:id/versions/:version/slides.pptx")
+  async slides(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Param("id") id: string,
+    @Param("version") version: string,
+  ) {
+    const p = await read(id, owner(req));
+    const v = p.versions[Number(version) - 1];
+    if (!/^[1-9]\d*$/.test(version) || !v) throw new NotFoundException();
+    const file = await powerpoint(v.html);
+    res
+      .set({
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "Content-Disposition":
+          'attachment; filename="Forma-v' + version + '.pptx"',
+      })
+      .send(file);
+  }
+  @Get("projects/:id/versions/:version/:filename")
+  async download(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Param("id") id: string,
+    @Param("version") version: string,
+    @Param("filename") filename: string,
+  ) {
+    const p = await read(id, owner(req));
+    const v = p.versions[Number(version) - 1];
+    if (!/^[1-9]\d*$/.test(version) || !v) throw new NotFoundException();
+    if (filename === "index.html") {
+      res
+        .set({
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition":
+            'attachment; filename="Forma-v' + version + '.html"',
+        })
+        .send(v.html);
+      return;
+    }
+    if (filename !== "document.docx" || p.task?.id !== "document")
+      throw new NotFoundException();
+    res
+      .set({
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Disposition":
+          'attachment; filename="Forma-v' + version + '.docx"',
+      })
+      .send(await wordDocument(v.html));
   }
   @Post("projects") async create(@Req() req: Request, @Body() body: any) {
     const title = z.string().trim().min(1).max(3000).safeParse(body?.text);
@@ -92,6 +159,16 @@ class Api {
       status: "idle",
       run: "",
     };
+    try {
+      p.task = resolveTask(
+        body.task ??
+          (/pptx?|幻灯片|演示文稿/i.test(title.data)
+            ? { id: "slides" }
+            : undefined),
+      );
+    } catch {
+      throw new BadRequestException("无效的任务分类或选项");
+    }
     await db.query(
       "insert into atoms_projects(id,owner,body) values($1,$2,$3)",
       [p.id, owner(req), p],
@@ -162,7 +239,7 @@ class Api {
       (process.env.DEEPSEEK_MODEL === "deepseek-v4-pro"
         ? "deepseek-v4-pro"
         : "deepseek-flash");
-    p.effort = options.data.effort ?? p.effort ?? "off";
+    p.effort = options.data.effort ?? p.effort ?? "high";
     const ip = req.ip || key,
       now = Date.now(),
       recent = (limits.get(ip) || []).filter((t) => now - t < 60000);
@@ -192,11 +269,11 @@ class Api {
     res.set({
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
-      "Content-Encoding":"identity",
+      "Content-Encoding": "identity",
       "X-Accel-Buffering": "no",
     });
     res.flushHeaders();
-    res.write(": "+ " ".repeat(2048)+"\n\n");
+    res.write(": " + " ".repeat(2048) + "\n\n");
     const send = (data: object) =>
       res.write("data: " + JSON.stringify(data) + "\n\n");
     const timer = setInterval(() => res.write(": ping\n\n"), 10000);
@@ -237,9 +314,14 @@ class Api {
       clearInterval(timer);
       delete p.progress;
       try {
-        if(!ac.signal.aborted){await save(p,key,p.run);send({project:p});}
+        if (!ac.signal.aborted) {
+          await save(p, key, p.run);
+          send({ project: p });
+        }
       } finally {
-        active.delete(id);live.delete(id);res.end();
+        active.delete(id);
+        live.delete(id);
+        res.end();
       }
     }
   }

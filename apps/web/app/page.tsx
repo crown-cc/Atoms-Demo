@@ -2,9 +2,8 @@
 import { useEffect, useState, useRef } from "react";
 import {
   ArrowUp,
-  Plane,
-  Headphones,
-  ListChecks,
+  PanelRight,
+  LoaderCircle,
   PanelLeft,
   SquarePen,
   Search,
@@ -18,26 +17,28 @@ import {
   Square,
   ArrowUpRight,
 } from "lucide-react";
-import type { Project, Model, Effort } from "@atoms/contracts";
-import { Clarify, Workspace, Trace, Draft, Sources } from "./workspace";
-import { Preview, example } from "./preview";
+import type { Task, Project, Model, Effort } from "@atoms/contracts";
+import {
+  responseFor,
+  type Answers,
+  Clarify,
+  Trace,
+  Sources,
+} from "./workspace";
+import { SourceView } from "./source-view";
+import { Templates } from "./templates";
+import { Preview } from "./preview";
 const models = {
   "deepseek-flash": "DeepSeek V4.1 Flash",
   "deepseek-v4-pro": "DeepSeek V4 Pro",
 };
+const hints = {
+  off: "直接回答，适合简单修改",
+  low: "快速推理，适合日常任务",
+  high: "默认强度，适合多步任务",
+  max: "深入推理，可能需要更长时间",
+};
 const modes = { off: "关闭", low: "低", high: "高", max: "最高" };
-const samples = [
-  ["旅游方案", "给我一份旅游攻略"],
-  [
-    "苹果风格网站",
-    "为 Aero One 耳机设计苹果风格的中文产品网站。用清晰内联 SVG 绘制耳机，三种带名称配色按钮实时改变耳机颜色与选中名称，原生 details 展开技术规格。适配手机，不要滤镜遮挡。",
-  ],
-  [
-    "任务清单",
-    "做一个中文任务清单，初始为空，回车新增、勾选完成与撤销、删除、统计进度，刷新保留数据。",
-  ],
-];
-const icons = [Plane, Headphones, ListChecks];
 async function request(path = "", data?: object) {
   const r = await fetch(
     "/api/projects" + path,
@@ -56,80 +57,175 @@ async function request(path = "", data?: object) {
   return r;
 }
 export default function Home() {
+  const [task, selectTask] = useState<Task>();
   const [p, set] = useState<Project>(),
     [text, input] = useState(""),
     [list, recent] = useState<Project[]>([]),
-    [busy, wait] = useState(false),
+    [pending, setPending] = useState<Record<string, boolean>>({}),
     [error, warn] = useState(""),
     [tab, show] = useState(0),
     [ver, select] = useState(-1),
     [drawer, toggle] = useState(false),
-    [demo, trial] = useState(false);
+    [compact, narrow] = useState(false);
+  const searchField = useRef<HTMLInputElement>(null);
   const [model, choose] = useState<Model>("deepseek-flash"),
-    [effort, think] = useState<Effort>("off"),
+    [effort, think] = useState<Effort>("high"),
     [filter, search] = useState(""),
     [menu, expand] = useState(""),
-    [mobile, view] = useState(false);
+    [panel, view] = useState<boolean>();
+  const [answers, change] = useState<Answers>({});
+
+  const selected = useRef<string | undefined>(undefined);
+  const snapshots = useRef(new Map<string, Project>());
+  const busy = !!pending[p?.id ?? ""];
+  function updateProject(next: Project) {
+    snapshots.current.set(next.id, next);
+    recent((old) =>
+      old.some((item) => item.id === next.id)
+        ? old.map((item) => (item.id === next.id ? next : item))
+        : [next, ...old],
+    );
+    if (selected.current === next.id) set(next);
+  }
+  function markPending(id: string, value: boolean) {
+    setPending((old) => ({ ...old, [id]: value }));
+  }
+
+  const draftKey = p?.question ? "forma:answers:" + p.id + ":" + p.run : "";
+  useEffect(() => {
+    change({});
+    if (!draftKey) return;
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+      if (draft) {
+        change(draft.answers);
+        input(draft.note);
+      }
+    } catch {}
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftKey) return;
+    const timer = setTimeout(() => {
+      try {
+        sessionStorage.setItem(
+          draftKey,
+          JSON.stringify({ answers, note: text }),
+        );
+      } catch {}
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [draftKey, answers, text]);
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "nearest" });
   }, [p?.id, p?.history.length, p?.status]);
   useEffect(() => {
-    if (p?.status === "idle" && tab === 3) show(0);
-  }, [p?.status, tab]);
-  useEffect(() => {
+    const media = matchMedia("(max-width: 740px)");
+    const resize = () => {
+      narrow(media.matches);
+      view(undefined);
+    };
+    resize();
+    media.addEventListener("change", resize);
+    const savedEffort = localStorage.getItem("forma-effort") as Effort;
+    if (Object.hasOwn(modes, savedEffort)) think(savedEffort);
     toggle(innerWidth >= 900 && !location.hash);
     const saved = localStorage.getItem("forma-model") as Model;
     if (Object.hasOwn(models, saved)) choose(saved);
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         expand("");
-        trial(false);
+        if (document.activeElement === searchField.current) {
+          search("");
+          area.current?.focus();
+        }
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        expand("");
+        toggle(true);
+        requestAnimationFrame(() => searchField.current?.select());
       }
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      media.removeEventListener("change", resize);
+    };
   }, []);
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }, [text, compact, p?.id, panel, drawer]);
+  useEffect(() => {
     request()
       .then((r) => r.json())
-      .then(recent)
+      .then((items: Project[]) =>
+        recent((old) => [
+          ...old,
+          ...items.filter((item) => !old.some((known) => known.id === item.id)),
+        ]),
+      )
       .catch(() => warn("服务暂时不可用"));
     const id = location.hash.slice(1);
     if (id) openProject(id);
   }, []);
+  const pollingIds = list
+    .filter(
+      (item) =>
+        ["running", "waiting_preview"].includes(item.status) &&
+        !pending[item.id] &&
+        !item.candidate,
+    )
+    .map((item) => item.id)
+    .sort()
+    .join(",");
   useEffect(() => {
-    if (!p || p.status !== "running" || busy) return;
+    if (!pollingIds) return;
     let disposed = false;
-    const timer = setInterval(async () => {
-      try {
-        const state: Project = await (await request("/" + p.id)).json();
-        if (!disposed) set(state);
-      } catch {
-        if (!disposed) warn("无法获取任务状态，请刷新重试");
+    const timer = setInterval(() => {
+      for (const id of pollingIds.split(",")) {
+        request("/" + id)
+          .then((r) => r.json())
+          .then((state: Project) => {
+            if (!disposed) updateProject(state);
+          })
+          .catch(() => {
+            if (!disposed && selected.current === id)
+              warn("无法获取任务状态，请刷新重试");
+          });
       }
     }, 2000);
     return () => {
       disposed = true;
       clearInterval(timer);
     };
-  }, [p?.id, p?.status, busy]);
+  }, [pollingIds]);
   async function openProject(id: string) {
+    selected.current = id;
     try {
-      const loaded: Project = await (await request("/" + id)).json();
-      set(loaded);
+      const cached = pending[id] ? snapshots.current.get(id) : undefined;
+      const loaded: Project =
+        cached ?? (await (await request("/" + id)).json());
+      if (selected.current !== id) return;
+      updateProject(loaded);
       if (loaded.model) choose(loaded.model);
       think(loaded.effort || "off");
-      view(false);
+      view(undefined);
       input("");
       location.hash = id;
-      toggle(false);
+      if (innerWidth <= 1080) toggle(false);
       select(-1);
       show(0);
       warn("");
     } catch {
-      warn("项目暂不可用");
+      if (selected.current === id) {
+        selected.current = p?.id;
+        warn("项目暂不可用");
+      }
     }
   }
   async function act(
@@ -139,31 +235,42 @@ export default function Home() {
     issue?: string,
     message = text,
   ) {
+    const isCurrent = () => selected.current === project.id;
+    const actionKey = kind === "cancel" ? undefined : project.id;
+    if (actionKey) markPending(actionKey, true);
     try {
       const r = await request("/" + project.id + "/action", {
         run: project.run,
         kind,
-        model,
-        effort,
+        model: kind === "preview" ? project.model : model,
+        effort: kind === "preview" ? project.effort : effort,
         ok,
         issue,
         baseIndex: project.baseIndex,
         text: message,
       });
+      if (draftKey && isCurrent()) {
+        try {
+          sessionStorage.removeItem(draftKey);
+        } catch {}
+      }
       if (!r.headers.get("content-type")?.includes("text/event-stream")) {
-        const next = await r.json();
-        set(next);
-        if (next.status === "idle") {
-          select(-1);
-          show(0);
+        const next: Project = await r.json();
+        updateProject(next);
+        if (isCurrent()) {
+          if (kind === "cancel") input("");
+          if (next.status === "idle") {
+            if (kind === "preview" && ok && panel === undefined) view(true);
+            select(-1);
+            show(0);
+          }
         }
         return;
       }
-      if (kind === "send") input("");
-      else {
-        wait(true);
-        set({ ...project, candidate: undefined, status: "running" });
-      }
+      if (kind === "send") {
+        if (isCurrent()) input("");
+      } else
+        updateProject({ ...project, candidate: undefined, status: "running" });
       const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
       while (true) {
@@ -172,34 +279,34 @@ export default function Home() {
         buffer += part.value;
         const rows = buffer.split("\n");
         buffer = rows.pop()!;
-        for (const row of rows)
-          if (row.startsWith("data: ")) {
-            const event = JSON.parse(row.slice(6));
-            if (event.run)
-              set((prev) =>
-                prev?.id === project.id ? { ...prev, run: event.run } : prev,
-              );
-            else if (event.patch)
-              set((prev) =>
-                prev?.id === project.id
-                  ? { ...prev, progress: { ...prev.progress, ...event.patch } }
-                  : prev,
-              );
-            else if (event.project) {
-              set(event.project);
-              if (event.project.question) view(false);
-            } else
-              set(
-                (prev) =>
-                  prev && { ...prev, steps: [...prev.steps, event.text] },
-              );
-          }
+        for (const row of rows) {
+          if (!row.startsWith("data: ")) continue;
+          const event = JSON.parse(row.slice(6));
+          const prev = snapshots.current.get(project.id) ?? project;
+          if (prev.status === "已停止") continue;
+          if (event.project) {
+            updateProject(event.project);
+            if (isCurrent() && event.project.question) view(undefined);
+          } else if (event.run) updateProject({ ...prev, run: event.run });
+          else if (event.patch)
+            updateProject({
+              ...prev,
+              progress: { ...prev.progress, ...event.patch },
+            });
+          else updateProject({ ...prev, steps: [...prev.steps, event.text] });
+        }
       }
     } catch (e) {
-      warn(String(e));
+      if (isCurrent()) warn(String(e));
+      try {
+        updateProject(await (await request("/" + project.id)).json());
+      } catch {}
     } finally {
-      wait(false);
+      if (actionKey) markPending(actionKey, false);
     }
+  }
+  function respond() {
+    send(p?.question ? responseFor(p, answers, text) : text);
   }
   async function send(message = text) {
     if (!message.trim() || busy || p?.candidate || p?.status === "running")
@@ -208,12 +315,13 @@ export default function Home() {
       warn("本轮内容超过 3000 字，请精简补充内容");
       return;
     }
-    wait(true);
+    const origin = p?.id ?? "";
+    markPending(origin, true);
     warn("");
-    show(3);
+    show(0);
     try {
       const current: Project =
-        p || (await (await request("", { text: message })).json());
+        p || (await (await request("", { text: message, task })).json());
       const project = {
         ...current,
         progress: undefined,
@@ -225,14 +333,17 @@ export default function Home() {
             ? current.versions.length - 1
             : ver,
       };
-      location.hash = project.id;
+      if (selected.current === p?.id) {
+        selected.current = project.id;
+        location.hash = project.id;
+        if (innerWidth <= 1080) toggle(false);
+        if (!p) view(undefined);
+      }
       recent((old) => [
         project,
         ...old.filter((item) => item.id !== project.id),
       ]);
-      toggle(false);
-      view(false);
-      set({
+      updateProject({
         ...project,
         status: "running",
         steps: [],
@@ -241,7 +352,8 @@ export default function Home() {
       await act(project, "send", undefined, undefined, message);
     } catch {
       warn("无法连接服务");
-      wait(false);
+    } finally {
+      markPending(origin, false);
     }
   }
   const running = busy || p?.status === "running";
@@ -254,7 +366,7 @@ export default function Home() {
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            send();
+            respond();
           }
         }}
         placeholder={
@@ -262,7 +374,7 @@ export default function Home() {
             ? p.question
               ? "直接回答，或在这里补充偏好…"
               : "描述下一步修改…"
-            : "描述你想创建的网站或应用…"
+            : "描述你的任务，或从下方选择类型…"
         }
       />
       <footer>
@@ -281,12 +393,14 @@ export default function Home() {
           <ChevronDown size={14} />
         </button>
         <button
-          className={"pick " + (effort === "off" ? "" : "chosen")}
+          className="pick"
+          aria-expanded={menu === "effort"}
+          title={"思考强度 · " + hints[effort]}
           disabled={busy}
           onClick={() => expand(menu === "effort" ? "" : "effort")}
         >
           <Brain size={16} />
-          {effort === "off" ? "思考" : modes[effort]}
+          {effort === "off" ? "思考关闭" : "思考 · " + modes[effort]}
           <ChevronDown size={14} />
         </button>
         {menu && (
@@ -320,10 +434,14 @@ export default function Home() {
                       key={id}
                       onClick={() => {
                         think(id);
+                        localStorage.setItem("forma-effort", id);
                         expand("");
                       }}
                     >
-                      {modes[id]}
+                      <span>
+                        {modes[id]}
+                        <small>{hints[id]}</small>
+                      </span>
                       {effort === id && <Check size={16} />}
                     </button>
                   ))}
@@ -333,8 +451,19 @@ export default function Home() {
         <button
           className="go"
           aria-label={running ? "停止" : "发送"}
-          disabled={running ? !p?.run : !text.trim() || !!p?.candidate}
-          onClick={() => (running && p ? act(p, "cancel") : send())}
+          disabled={
+            running
+              ? !p?.run
+              : (!text.trim() &&
+                  !(
+                    p?.question &&
+                    Object.values(answers).some(
+                      (a) => a.picks.length || a.custom.trim(),
+                    )
+                  )) ||
+                !!p?.candidate
+          }
+          onClick={() => (running && p ? act(p, "cancel") : respond())}
         >
           {running ? <Square size={15} /> : <ArrowUp />}
         </button>
@@ -343,7 +472,24 @@ export default function Home() {
   );
   const v = p?.versions.at(ver);
   const tracking = p && p.status !== "idle";
-  const follow = tracking && (tab === 3 || (!v && tab === 0));
+  const live = running && !p?.question && !p?.candidate;
+  const sources = live && !!p?.progress?.results?.length;
+  const available = !!v || live;
+  const visible = available && (panel ?? (!compact && !p?.question));
+  const activeTab = v
+    ? tab === 3 && !live
+      ? 0
+      : tab
+    : tab === 2 && sources
+      ? 2
+      : 3;
+  const versionNumber = p ? (ver === -1 ? p.versions.length : ver + 1) : 0;
+  const versionPath = p
+    ? `/api/projects/${p.id}/versions/${versionNumber}`
+    : "";
+  const matches = list.filter((item) =>
+    item.title.toLowerCase().includes(filter.trim().toLowerCase()),
+  );
   const retry = () =>
     send(
       p?.history.filter((m) => m.role === "user").at(-1)?.text ||
@@ -354,7 +500,7 @@ export default function Home() {
     <>
       <div
         className={
-          "shell " + (drawer ? "expanded " : "") + (mobile ? "mobile" : "")
+          "shell " + (drawer ? "expanded " : "") + (visible ? "split" : "solo")
         }
       >
         {drawer && (
@@ -379,32 +525,37 @@ export default function Home() {
                 <input
                   value={filter}
                   onChange={(e) => search(e.target.value)}
-                  placeholder="搜索项目"
+                  ref={searchField}
+                  placeholder="搜索对话"
                 />
+                <kbd>⌘K</kbd>
               </label>
-              <button onClick={() => trial(true)}>
-                <ListChecks size={18} />
-                清单示例
-                <ArrowUpRight size={14} />
-              </button>
-              <small>最近项目</small>
+              <small>最近对话</small>
               <div className="list">
-                {list
-                  .filter((item) => item.title.includes(filter))
-                  .map((item) => (
-                    <button
-                      disabled={busy}
-                      className={p?.id === item.id ? "on" : ""}
-                      key={item.id}
-                      onClick={() => openProject(item.id)}
-                    >
-                      <span>{item.title}</span>
-                    </button>
-                  ))}
-                {!list.length && <small>创建的网页会保存在这里</small>}
-              </div>
-              <div className="profile">
-                <b>访</b>访客工作区
+                {matches.map((item) => (
+                  <button
+                    className={p?.id === item.id ? "on" : ""}
+                    key={item.id}
+                    onClick={() => openProject(item.id)}
+                  >
+                    <span>{item.title}</span>
+                    {(pending[item.id] ||
+                      ["running", "waiting_preview"].includes(item.status)) && (
+                      <em
+                        className="processing"
+                        aria-label="处理中"
+                        title="处理中"
+                      >
+                        <LoaderCircle size={14} aria-hidden="true" />
+                      </em>
+                    )}
+                  </button>
+                ))}
+                {!matches.length && (
+                  <small>
+                    {filter ? "没有匹配的对话" : "对话会保存在这里"}
+                  </small>
+                )}
               </div>
             </aside>
           </>
@@ -422,9 +573,21 @@ export default function Home() {
               </>
             )}
             <span>{p?.title || "Forma"}</span>
-            {p && (
-              <button className="switch" onClick={() => view(!mobile)}>
-                {mobile ? "对话" : "作品"}
+            {p?.task && <small className="taskBadge">{p.task.name}</small>}
+            {available && (
+              <button
+                className="switch"
+                aria-expanded={visible}
+                onClick={() => view(!visible)}
+              >
+                <PanelRight size={17} />
+                {visible
+                  ? compact
+                    ? "对话"
+                    : "收起工作台"
+                  : v
+                    ? "查看作品"
+                    : "打开工作台"}
               </button>
             )}
           </header>
@@ -441,23 +604,13 @@ export default function Home() {
               <div className="hero">
                 <h1>今天想创建什么？</h1>
                 {box}
-                <section>
-                  {samples.map(([name, value], i) => {
-                    const Icon = icons[i];
-                    return (
-                      <button
-                        key={name}
-                        onClick={() => {
-                          input(value);
-                          area.current?.focus();
-                        }}
-                      >
-                        <Icon size={17} />
-                        {name}
-                      </button>
-                    );
-                  })}
-                </section>
+                <Templates
+                  task={task}
+                  select={selectTask}
+                  text={text}
+                  input={input}
+                  focus={() => area.current?.focus()}
+                />
               </div>
             </main>
           ) : (
@@ -475,7 +628,9 @@ export default function Home() {
                     <Clarify
                       key={p.run}
                       project={p}
-                      submit={send}
+                      submit={respond}
+                      answers={answers}
+                      change={change}
                       note={text}
                       cancel={() => act(p, "cancel")}
                     />
@@ -521,29 +676,58 @@ export default function Home() {
               </div>
               <div className="work">
                 <nav>
-                  {tracking && (
-                    <button
-                      className={follow ? "on" : ""}
-                      onClick={() => show(3)}
-                    >
-                      进度
-                    </button>
+                  {[
+                    v ? "预览" : "",
+                    v ? "源码" : "",
+                    v?.assets?.length
+                      ? "来源"
+                      : !v && sources
+                        ? "检索结果"
+                        : "",
+                    live ? "实时进度" : "",
+                  ].map(
+                    (s, i) =>
+                      s && (
+                        <button
+                          className={activeTab === i ? "on" : ""}
+                          key={s}
+                          onClick={() => show(i)}
+                        >
+                          {s}
+                        </button>
+                      ),
                   )}
-                  {["预览", "代码", "来源"].map((s, i) => (
-                    <button
-                      className={!follow && i === tab ? "on" : ""}
-                      disabled={
-                        !v &&
-                        (i === 0 ||
-                          (i === 1 && !p.progress?.draft) ||
-                          (i === 2 && !p.progress?.results?.length))
-                      }
-                      key={s}
-                      onClick={() => show(i)}
-                    >
-                      {s}
-                    </button>
-                  ))}
+                  {v && (
+                    <div className="downloads" aria-label="作品下载">
+                      <a download href={versionPath + "/index.html"}>
+                        下载 HTML
+                      </a>
+                      {(p.task?.id === "slides" ||
+                        /data-slide(?:\s|=|>)|aria-roledescription=["']幻灯片|class=["']slide[\s"']/i.test(
+                          v.html,
+                        )) && (
+                        <a download href={versionPath + "/slides.pptx"}>
+                          下载 PPTX
+                        </a>
+                      )}
+                      {p.task?.id === "document" && (
+                        <a download href={versionPath + "/document.docx"}>
+                          下载 DOCX
+                        </a>
+                      )}
+                      {v.csv && (
+                        <a
+                          download="table.csv"
+                          href={
+                            "data:text/csv;charset=utf-8,%EF%BB%BF" +
+                            encodeURIComponent(v.csv)
+                          }
+                        >
+                          下载 CSV
+                        </a>
+                      )}
+                    </div>
+                  )}
                   {v && (
                     <select
                       value={ver}
@@ -564,45 +748,36 @@ export default function Home() {
                     </select>
                   )}
                 </nav>
-                {p.candidate && (
-                  <Preview
-                    check={(ok, issue) => act(p, "preview", ok, issue)}
-                    id={p.id}
-                    readonly
-                    v={p.candidate}
-                  />
-                )}
-                {follow && <Workspace p={p} retry={retry} />}
                 {v && (
-                  <div className="view" hidden={follow || tab !== 0}>
+                  <div className="view" hidden={activeTab !== 0}>
                     <Preview v={v} id={p.id} readonly={ver !== -1} />
                   </div>
                 )}
-                {tab === 1 &&
-                  (v ? (
-                    <>
-                      <div className="codeTools">
-                        index.html
-                        <a
-                          download={
-                            "forma-v" +
-                            (ver === -1 ? p.versions.length : ver + 1) +
-                            ".html"
-                          }
-                          href={
-                            "data:text/html;charset=utf-8," +
-                            encodeURIComponent(v.html)
-                          }
-                        >
-                          下载源码
-                        </a>
-                      </div>
-                      <pre>{v.html}</pre>
-                    </>
-                  ) : (
-                    <Draft code={p.progress?.draft || ""} />
-                  ))}
-                {tab === 2 &&
+                {v && activeTab === 1 && (
+                  <SourceView
+                    html={v.html}
+                    download={versionPath + "/index.html"}
+                  />
+                )}
+                {live && activeTab === 3 && (
+                  <div
+                    className="liveProgress"
+                    role="log"
+                    aria-label="任务进展"
+                  >
+                    {p.steps.length ? (
+                      <ol>
+                        {p.steps.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p>正在理解需求…</p>
+                    )}
+                  </div>
+                )}
+                {available &&
+                  activeTab === 2 &&
                   ((v?.assets ?? p.progress?.results)?.length ? (
                     <Sources assets={v?.assets ?? p.progress?.results ?? []} />
                   ) : (
@@ -612,18 +787,18 @@ export default function Home() {
             </article>
           )}
         </div>
+        {list
+          .filter((item) => item.candidate)
+          .map((item) => (
+            <Preview
+              key={item.id + ":" + item.run}
+              check={(ok, issue) => act(item, "preview", ok, issue)}
+              id={item.id}
+              readonly
+              v={item.candidate!}
+            />
+          ))}
       </div>
-      {demo && (
-        <div className="overlay">
-          <div>
-            <nav>
-              本地示例 · 无需模型
-              <button onClick={() => trial(false)}>关闭</button>
-            </nav>
-            <Preview id="example" readonly={false} v={example} />
-          </div>
-        </div>
-      )}
     </>
   );
 }

@@ -10,40 +10,52 @@ test("clarify then generate through DeepSeek adapter", async (t) => {
   process.env.DEEPSEEK_API_KEY = "fixture";
   let tool = "askUser";
   const html = "<!doctype html><html><button>OK</button></html>";
-  t.mock.method(globalThis, "fetch", async () =>
-    Response.json({
-      id: "test",
-      created: 1,
-      model: "deepseek-flash",
-      choices: [
-        {
-          index: 0,
-          finish_reason: "tool_calls",
-          message: {
-            role: "assistant",
-            content: null,
-            tool_calls: [
-              {
-                id: "call_1",
-                type: "function",
-                function: {
-                  name: tool,
-                  arguments: JSON.stringify(
-                    tool === "askUser"
-                      ? { question: "去哪？" }
-                      : { html, summary: "完成" },
-                  ),
+  const sent: {
+    model: string;
+    thinking: { type: string };
+    reasoning_effort?: string;
+  }[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({
+        id: "test",
+        created: 1,
+        model: "deepseek-flash",
+        choices: [
+          {
+            index: 0,
+            finish_reason: "tool_calls",
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                {
+                  id: "call_1",
+                  type: "function",
+                  function: {
+                    name: tool,
+                    arguments: JSON.stringify(
+                      tool === "askUser"
+                        ? { question: "去哪？" }
+                        : { html, summary: "完成" },
+                    ),
+                  },
                 },
-              },
-            ],
+              ],
+            },
           },
-        },
-      ],
-      usage: { prompt_tokens: 20, completion_tokens: 25, total_tokens: 45 },
-    }),
+        ],
+        usage: { prompt_tokens: 20, completion_tokens: 25, total_tokens: 45 },
+      });
+    },
   );
   const p: Project = {
     id: "demo",
+    model: "deepseek-flash",
+    effort: "high",
     title: "旅游",
     history: [{ role: "user", text: "旅游攻略" }],
     versions: [],
@@ -53,11 +65,19 @@ test("clarify then generate through DeepSeek adapter", async (t) => {
   const run = () => build(p, AbortSignal.timeout(5000), () => {});
   await run();
   assert.equal(p.question, "去哪？");
+  assert.equal(sent.at(-1)?.model, "deepseek-flash");
+  assert.equal(sent.at(-1)?.thinking.type, "enabled");
+  assert.equal(sent.at(-1)?.reasoning_effort, "high");
+  p.model = "deepseek-v4-pro";
+  p.effort = "off";
   delete p.question;
   p.history.push({ role: "user", text: "杭州" });
   tool = "generateHtml";
   await run();
   assert.equal(p.candidate?.html, html);
+  assert.equal(sent.at(-1)?.model, "deepseek-v4-pro");
+  assert.equal(sent.at(-1)?.thinking.type, "disabled");
+  assert.equal(sent.at(-1)?.reasoning_effort, undefined);
 });
 
 test("both search tools share configured endpoint, auth and cache", async (t) => {
@@ -217,14 +237,38 @@ test("normalizes exact photo references without guessing or retaining unused ass
   assert.throws(() => run('<img src="img2"><script>let =</script>'));
 });
 
-import {contextFor,matchesSubject} from "../src/agent.js";
-test("search evidence must include the subject, not only the weather",()=>{
- assert.equal(matchesSubject("札幌 冬季 暴雪","黄冈暴雪与寒潮"),false);
- assert.equal(matchesSubject("札幌 冬季 暴雪","北海道札幌冬季交通"),true);
+import { contextFor, matchesSubject } from "../src/agent.js";
+test("search evidence must include the subject, not only the weather", () => {
+  assert.equal(matchesSubject("札幌 冬季 暴雪", "黄冈暴雪与寒潮"), false);
+  assert.equal(matchesSubject("札幌 冬季 暴雪", "北海道札幌冬季交通"), true);
 });
-test("context keeps original preferences and selected artifact, excludes trace and raw assets",()=>{
- const p:Project={id:"a",title:"a",history:Array.from({length:16},(_,i)=>({role:i%2?"assistant":"user",text:String(i)})),steps:["private logs"],versions:[],status:"running"};
- const ctx=contextFor(p,{html:"selected",summary:"x",assets:[{id:"web1",title:"a",url:"https://example.com",summary:"irrelevant"}],steps:["private logs"]});
- assert.equal(ctx.initial[0].text,"0");assert.equal(ctx.history.length,6);assert.equal(ctx.current?.html,"selected");
- assert.doesNotMatch(JSON.stringify(ctx),/private logs|irrelevant/);
+test("context keeps original preferences and selected artifact, excludes trace and raw assets", () => {
+  const p: Project = {
+    id: "a",
+    title: "a",
+    history: Array.from({ length: 16 }, (_, i) => ({
+      role: i % 2 ? "assistant" : "user",
+      text: String(i),
+    })),
+    steps: ["private logs"],
+    versions: [],
+    status: "running",
+  };
+  const ctx = contextFor(p, {
+    html: "selected",
+    summary: "x",
+    assets: [
+      {
+        id: "web1",
+        title: "a",
+        url: "https://example.com",
+        summary: "irrelevant",
+      },
+    ],
+    steps: ["private logs"],
+  });
+  assert.equal(ctx.initial[0].text, "0");
+  assert.equal(ctx.history.length, 6);
+  assert.equal(ctx.current?.html, "selected");
+  assert.doesNotMatch(JSON.stringify(ctx), /private logs|irrelevant/);
 });

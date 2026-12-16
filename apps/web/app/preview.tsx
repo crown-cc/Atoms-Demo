@@ -119,15 +119,3 @@ Promise.all(loads).then(results=>setTimeout(()=>send(results.every(Boolean)?"rea
     </>
   );
 }
-export const example: Version = {
-  summary: "本地示例",
-  assets: [],
-  html: `<!doctype html><html lang="zh"><style>body{font:16px system-ui;color:#29352e;background:#f3f5ee;margin:10% auto;width:85%;max-width:560px}input,button{font:inherit;padding:10px;border:none;border-radius:8px}input{flex:1;min-width:0}button{background:#205944;color:white;cursor:pointer}form,p{display:flex;gap:10px;align-items:center}p{background:white;padding:16px;border-radius:14px}span{flex:1;overflow-wrap:anywhere}progress{width:100%;accent-color:#205944;margin-bottom:20px}</style><h1>今日清单</h1><h3></h3><progress></progress><form><input placeholder="添加一项任务"><button>添加</button></form><main></main><script>
-(async()=>{let tasks=await window.appState.load()||[]
-const $=s=>document.querySelector(s)
-function render(){const n=tasks.filter(t=>t.done).length;$('h3').textContent='已完成 '+n+' / '+tasks.length;$('progress').value=n/(tasks.length||1);$('main').replaceChildren()
-tasks.forEach((t,i)=>{let p=document.createElement('p');p.innerHTML='<button>○</button><span></span><button>删除</button>';p.firstChild.textContent=t.done?'✓':'○';p.children[1].textContent=t.text;p.firstChild.onclick=()=>{t.done=!t.done;render()};p.lastChild.onclick=()=>{tasks.splice(i,1);render()};$('main').append(p)})
-window.appState.save(tasks)}
-$('form').onsubmit=e=>{e.preventDefault();if($('input').value.trim())tasks.push({text:$('input').value.trim(),done:false});$('input').value='';render()};render()})()
-</script></html>`,
-};

@@ -8,11 +8,13 @@
   },
   "dependencies": {
     "@atoms/contracts": "workspace:*",
-    "next": "16",
-    "react": "19",
-    "react-dom": "19",
-    "lucide-react": "latest",
     "@types/react": "19",
-    "@types/react-dom": "19"
+    "@types/react-dom": "19",
+    "highlight.js": "^11.13.0",
+    "lucide-react": "latest",
+    "next": "16",
+    "prettier": "^3.10.3",
+    "react": "19",
+    "react-dom": "19"
   }
 }

@@ -9,21 +9,23 @@
     "migration:run": "tsx src/migrate.ts"
   },
   "dependencies": {
+    "@ai-sdk/deepseek": "latest",
     "@atoms/contracts": "workspace:*",
-    "@nestjs/core": "11",
     "@nestjs/common": "11",
+    "@nestjs/core": "11",
     "@nestjs/platform-express": "11",
+    "@types/express": "5",
+    "acorn": "8",
+    "ai": "7",
+    "docx": "^9.17.0",
+    "dotenv": "latest",
+    "parse5": "8",
+    "pg": "8",
+    "pptxgenjs": "^4.0.1",
     "reflect-metadata": "latest",
     "rxjs": "7",
-    "typeorm": "0.3",
-    "pg": "8",
-    "ai": "7",
-    "@ai-sdk/deepseek": "latest",
-    "zod": "4",
-    "dotenv": "latest",
     "tsx": "4",
-    "@types/express": "5",
-    "parse5": "8",
-    "acorn": "8"
+    "typeorm": "0.3",
+    "zod": "4"
   }
 }
