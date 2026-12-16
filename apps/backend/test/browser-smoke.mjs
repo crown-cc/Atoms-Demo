@@ -52,6 +52,26 @@ try {
  start(standalone,["server.js"],{HOSTNAME:"127.0.0.1",PORT:"4000",NODE_ENV:"production"});
  await ready(webOrigin);
  browser=await chromium.launch({headless:true,channel:process.env.FORMA_BROWSER_CHANNEL});
+ // Verify the actual preview runtime in Chromium with a deliberately unavailable remote asset.
+ const {previewDocument}=await import("../../web/app/artifact-runtime.ts");
+ const runtimeContext=await browser.newContext();
+ try {
+  const runtimePage=await runtimeContext.newPage();
+  await runtimePage.route("https://fixture.invalid/**",route=>route.abort());
+  const html='<!doctype html><html><body><h1>正常正文</h1><img data-asset-id="photo" alt="测试照片"><script>if(!innerWidth||!innerHeight)throw Error("invalid viewport")</script></body></html>';
+  const doc=previewDocument({html,summary:"fixture",assets:[{id:"photo",title:"测试照片",url:"https://fixture.invalid/source",image:"https://fixture.invalid/photo.png"}]},"fixture-nonce","null","[]");
+  await runtimePage.setContent('<iframe sandbox="allow-scripts" style="width:1024px;height:768px"></iframe>');
+  await runtimePage.evaluate(doc=>{
+   const frame=document.querySelector("iframe");
+   window.receipts=[];
+   addEventListener("message",e=>{if(e.source===frame.contentWindow&&e.data?.nonce==="fixture-nonce")window.receipts.push(e.data.type)});
+   frame.srcdoc=doc;
+  },doc);
+  await runtimePage.waitForFunction(()=>window.receipts.includes("ready")&&window.receipts.includes("image"),{},{timeout:5000});
+  assert.equal(await runtimePage.evaluate(()=>window.receipts.includes("error")),false);
+  await runtimePage.frameLocator("iframe").getByText("测试照片（图片暂不可用）",{exact:true}).waitFor();
+  await runtimePage.frameLocator("iframe").getByRole("heading",{name:"正常正文"}).waitFor();
+ }finally{await runtimeContext.close();}
  const owner=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
  const page=await owner.newPage();
  page.setDefaultTimeout(25000);
