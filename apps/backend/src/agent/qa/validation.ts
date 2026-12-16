@@ -16,7 +16,7 @@ export function preparePage(
   html = html.trim().replace(/^```(?:html)?\s*([\s\S]*?)\s*```$/i, "$1");
   // Recover optional document tags only when a complete body/html ending is present.
   // Trailing comments are legal HTML, not a truncated model response.
-  const trailing=html.match(/(?:\s*<!--[\s\S]*?-->\s*)+$/)?.[0];
+  const trailing=html.match(/(?:\s*<!--(?:(?!-->)[\s\S])*-->\s*)+$/)?.[0];
   if(trailing)html=html.slice(0,-trailing.length).trimEnd();
   if(!/^<!doctype html>/i.test(html)&&/^<html(?:\s|>)/i.test(html)&&/<\/(?:html|body)>$/i.test(html))html="<!doctype html>"+html;
   if(/^<!doctype html>/i.test(html)&&/<\/body>$/i.test(html))html+="</html>";
@@ -27,7 +27,7 @@ export function preparePage(
   const refs = new Map(assets.map((a) => [a.id, a]));
   function walk(node: any) {
     const attrs = node.attrs || [];
-    const attr = (key: string) => attrs.find((x: any) => x.name === key);
+    const attr = (key: string) => (node.attrs||[]).find((x: any) => x.name === key);
     if (node.tagName === "img") {
       if (!attr("alt")) {
         attrs.push({ name: "alt", value: "" });
@@ -60,7 +60,7 @@ export function preparePage(
           node.attrs = (node.attrs || []).filter((x: any) => x.name !== key && !(node.tagName === "a" && x.name === "href"));
           const note={nodeName:"#text",value:" [待核实]",parentNode:node};
           if(node.tagName==="sup")node.childNodes=[note];
-          else if(node.childNodes)node.childNodes.push(note);
+          else if(node.childNodes&&!["script","style","textarea","title"].includes(node.tagName))node.childNodes.push(note);
           changed=true;
           step("无法确认的引用 "+id+" 已标注待核实");
           continue;
@@ -72,7 +72,7 @@ export function preparePage(
           node.attrs.push({name:"src",value:placeholderImage});
           changed=true;
           step("无法确认的配图 "+id+" 已替换为占位图");
-          break;
+          continue;
         }
         // A stray resource ID on a non-image element cannot be resolved by the preview runtime.
         node.attrs=(node.attrs||[]).filter((x:any)=>x.name!==key);

@@ -57,6 +57,9 @@ test("HTML normalization accepts harmless optional wrappers, trailing comments a
  const run=(html:string)=>preparePage(html,[],()=>{},()=>{});
  assert.doesNotThrow(()=>run('<!doctype html><html><body><script type="application/json">{"count":1}</script><script type="application/ld+json">{"name":"demo"}</script><script type="module">const n=await Promise.resolve(1);</script></body><!-- exported -->'));
  assert.doesNotThrow(()=>run('<html><body>正常页面</body>'));
+ const comments=run('<!doctype html><html><head><!-- keep --></head><body><h1>正文保留</h1></body></html><!-- trailing -->');
+ assert.match(comments.html,/正文保留/);
+ assert.match(comments.html,/<!-- keep -->/);
  assert.throws(()=>run('<!doctype html><html><body><script>let =</script></body>'));
  assert.throws(()=>run('<!doctype html><html><script>unfinished'),/缺少结束标签/);
  assert.throws(()=>run('<!doctype html><html><iframe src="https://example.com"></iframe></html>'));
