@@ -75,3 +75,10 @@ Backend entrypoint now bootstraps AppModule; project access, run lifecycle, publ
 Use `pnpm test` for backend regression cases. `test/flow.mjs` additionally checks public snapshot access, ownership, updating the stable URL, and revocation. Publication must be migrated and deployed before links work online.
 
 The public demo has configurable single-process generation quotas (`MAX_ACTIVE_RUNS`, `MAX_DAILY_RUNS`, `MAX_SESSION_DAILY_RUNS`). They count attempted runs, including repair, and reset on restart; they are not exact model billing limits.
+
+### Configurable runtime and execution details
+- Agent tool activity is emitted from the actual SDK stream and archived in assistant messages. The UI shows tool inputs, sanitized outputs, duration and status, not hidden chain-of-thought or raw HTML.
+- Search and skill selection no longer filter by hard-coded demo subject words. Presets remain optional examples and output-format hints; tools are available based on runtime budget.
+- Artifact names are derived from generated HTML titles with safe fallbacks. Public links may expire after 7 or 30 days, or remain until revoked.
+- Run database migrations when upgrading an existing database. Local tsx development also runs pending migrations automatically. A localhost link is not internet-accessible.
+- See `apps/backend/.env.example` for execution, search and artifact budget settings. `API_ORIGIN` optionally overrides Next.js's local API proxy target.

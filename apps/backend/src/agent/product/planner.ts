@@ -30,6 +30,6 @@ export async function planProduct(p:Project, signal:AbortSignal, activity?:Activ
     stopWhen:isStepCount(1),
   });
   const request={prompt:JSON.stringify(contextFor(p)),abortSignal:signal};
-  if(activity){const trace=activityTracker("product",activity);try{const result=await agent.stream(request);for await(const part of result.fullStream){trace.consume(part as Parameters<typeof trace.consume>[0]);if(part.type==="error")throw part.error;}}finally{trace.finish()}}else await agent.generate(request);
+  if(activity){const trace=activityTracker("product",activity,undefined,p.run);try{const result=await agent.stream(request);for await(const part of result.fullStream){trace.consume(part as Parameters<typeof trace.consume>[0]);if(part.type==="error")throw part.error;}}finally{trace.finish()}}else await agent.generate(request);
   signal.throwIfAborted();
 }

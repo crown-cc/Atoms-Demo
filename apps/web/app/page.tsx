@@ -51,10 +51,7 @@ async function request(path = "", data?: object) {
         }
       : { cache: "no-store" },
   );
-  if (!r.ok)
-    throw Error(
-      r.status === 429 ? "请求过于频繁，请稍后再试" : "请刷新项目后重试",
-    );
+  if(!r.ok){const body=await r.text();let message=body;try{const json=JSON.parse(body);message=Array.isArray(json.message)?json.message.join("；"):json.message}catch{};throw Error(message&&message.length<300?message:"请求失败（HTTP "+r.status+"）");}
   return r;
 }
 export default function Home() {
@@ -79,6 +76,7 @@ export default function Home() {
   const activities = [...(p?.history.flatMap(m=>m.activity??[])??[]),...(p?.activity??[])];
   function inspectActivity(id:string){setActivityId(id);setWorkspaceMode("activity");view(true);}
   function openVersion(index:number){select(index);setWorkspaceMode("preview");view(true);}
+  function editVersion(index:number){openVersion(index);requestAnimationFrame(()=>area.current?.focus());}
 
   const selected = useRef<string | undefined>(undefined);
   const snapshots = useRef(new Map<string, Project>());
@@ -330,10 +328,6 @@ export default function Home() {
   async function send(message = text) {
     if (!message.trim() || busy || p?.candidate || p?.status === "running")
       return;
-    if (message.length > 3000) {
-      warn("本轮内容超过 3000 字，请精简补充内容");
-      return;
-    }
     const origin = p?.id ?? "";
     markPending(origin, true);
     warn("");
@@ -674,7 +668,7 @@ export default function Home() {
                 )}
                 {box}
               </div>
-              <ArtifactWorkspace key={p.id} project={p} version={ver} selectVersion={select} running={running} mode={workspaceMode} setMode={setWorkspaceMode} activities={activities} activityId={activityId} setActivityId={setActivityId} />
+              <ArtifactWorkspace key={p.id} project={p} version={ver} selectVersion={select} running={running} mode={workspaceMode} setMode={setWorkspaceMode} activities={activities} activityId={activityId} setActivityId={setActivityId} editVersion={editVersion} />
             </article>
           )}
         </div>

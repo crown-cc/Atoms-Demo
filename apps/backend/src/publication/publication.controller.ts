@@ -34,8 +34,13 @@ export class PublicationController {
   @Get("projects/:id/publication")
   async current(@Req() req: Request, @Param("id") id: string) {
     await read(id, owner(req));
-    const [row] = await db.query("SELECT slug,version,expires_at FROM atoms_publications WHERE project_id=$1", [id]);
-    return row ?? null;
+    try {
+      const [row] = await db.query("SELECT slug,version,expires_at FROM atoms_publications WHERE project_id=$1", [id]);
+      return {publication:row??null};
+    } catch(e) {
+      if(e && typeof e==="object" && "code" in e && ["42P01","42703"].includes(String(e.code))) throw new ServiceUnavailableException("发布服务数据库尚未迁移，请运行 migration:run 后重试");
+      throw e;
+    }
   }
   @Post("projects/:id/unpublish")
   async unpublish(@Req() req: Request, @Param("id") id: string) {

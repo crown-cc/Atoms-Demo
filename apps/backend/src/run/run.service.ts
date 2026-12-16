@@ -6,11 +6,14 @@ import type { Project } from "@atoms/contracts";
 import { build, GenerationFailure } from "../agent.js";
 import { owner, read, save } from "../project/project.repository.js";
 import { reserveRun } from "./budget.js";
+import { limits as policyLimits } from "../config/limits.js";
+import type { Activity } from "@atoms/contracts";
 
 export const live = new Map<string, Project>();
 export const active = new Map<string, AbortController>();
 const limits = new Map<string, number[]>();
 export async function runAction(req:Request,id:string,b:any,res:Response) {
+    const policy=policyLimits();
     if (!b || typeof b !== "object") throw new BadRequestException();
     const key = owner(req),
       p = await read(id, key);
@@ -30,6 +33,8 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
     if (!repair && (b.kind === "cancel" || b.kind === "preview")) {
       if (b.kind === "preview") {
         if (!p.candidate) throw new ConflictException();
+        const event=p.activity?.find(a=>a.tool==="preview"&&a.status==="running");
+        if(event){event.status=b.ok?"completed":"failed";event.durationMs=Math.max(0,Date.now()-Date.parse(event.startedAt));event.result=b.ok?"浏览器启动检查通过":"浏览器启动检查失败";}
         if (b.ok === true) {
           p.steps.push("预览启动成功");
           p.candidate.steps = p.steps;
@@ -57,7 +62,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       .string()
       .trim()
       .min(1)
-      .max(3000)
+      .max(policy.promptLength)
       .safeParse(repair ? "repair" : b.text);
     if (!text.success) throw new BadRequestException();
     const options = z
@@ -77,9 +82,11 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
     const ip = req.ip || key,
       now = Date.now(),
       recent = (limits.get(ip) || []).filter((t) => now - t < 60000);
-    if (recent.length >= 8) return res.status(429).send("请求过于频繁");
+    if (recent.length >= policy.requestRate) return res.status(429).send("请求过于频繁");
     limits.set(ip, [...recent, now]);
     if (repair) {
+      const event=p.activity?.find(a=>a.tool==="preview"&&a.status==="running");
+      if(event){event.status="failed";event.durationMs=Math.max(0,Date.now()-Date.parse(event.startedAt));event.result=repair.issue;}
       p.repaired = true;
       delete p.candidate;
     } else {
@@ -124,7 +131,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       }
       await build(
         p,
-        AbortSignal.any([ac.signal, AbortSignal.timeout(210000)]),
+        AbortSignal.any([ac.signal, AbortSignal.timeout(policy.generationTimeout)]),
         (text) => {
           p.steps.push(text);
           send({ text });
@@ -142,6 +149,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
         },
       );
       p.status = p.question ? "waiting_input" : "waiting_preview";
+      if(p.candidate){const event:Activity={id:p.run+":runtime:preview",role:"runtime",tool:"preview",status:"running",startedAt:new Date().toISOString(),input:{filename:p.candidate.filename}};(p.activity??=[]).push(event);send({activity:event});}
       if (p.question) { p.history.push({ role: "assistant", text: p.question, activity:p.activity?.slice() }); delete p.activity; }
     } catch (e) {
       delete p.candidate;

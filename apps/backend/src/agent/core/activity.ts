@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import type { Activity } from "@atoms/contracts";
 
 export type ActivitySink = (event: Activity) => void;
@@ -21,13 +22,14 @@ function publicResult(tool:string,value:unknown) {
  });
  return safeText(value,800);
 }
-export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=>Date.now()) {
+export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=>Date.now(),runId=randomUUID()) {
+ const prefix=runId+":"+role+":";
  const calls=new Map<string,Activity>();
  function emit(a:Activity){calls.set(a.id,a);sink?.({...a});}
  function consume(part:Chunk) {
   const id=part.toolCallId??part.id;
-  if(!id || !part.toolName && !calls.has(role+":"+id))return;
-  const key=role+":"+id;
+  if(!id || !part.toolName && !calls.has(prefix+id))return;
+  const key=prefix+id;
   const previous=calls.get(key);
   if(part.type==="tool-input-start"||part.type==="tool-call") {
    emit({...previous,id:key,role,tool:part.toolName??previous!.tool,status:"running",startedAt:previous?.startedAt??new Date(now()).toISOString(),...(part.type==="tool-call"?{input:publicInput(part.toolName??previous!.tool,part.input)}:{})});
@@ -42,4 +44,12 @@ export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=
  }
  function finish(){for(const a of calls.values())if(a.status==="running")emit({...a,status:"failed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),summary:"执行中断"});}
  return {consume,finish};
+}
+
+export async function trackPhase<T>(role:Activity["role"],tool:string,runId:string|undefined,sink:ActivitySink|undefined,fn:()=>Promise<T>) {
+ const start=Date.now();
+ const event:Activity={id:(runId??randomUUID())+":"+role+":"+tool,role,tool,status:"running",startedAt:new Date(start).toISOString()};
+ sink?.(event);
+ try { const result=await fn();sink?.({...event,status:"completed",durationMs:Date.now()-start});return result; }
+ catch(e){sink?.({...event,status:"failed",durationMs:Date.now()-start,summary:"执行中断"});throw e;}
 }

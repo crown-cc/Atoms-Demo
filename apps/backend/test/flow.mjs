@@ -50,6 +50,9 @@ try {
     const receipt = { kind: "preview", ok, run: p.run };
     assert.match(stream, /"run":/);
     assert.match(stream, /"project":/);
+    const calls=p.activity.filter(a=>a.tool==="generateHtml");
+    assert.equal(calls.at(-1)?.status,"completed");
+    assert.equal(calls.at(-1)?.input?.html,undefined);
     const response=await post(path+"/action",receipt);
     if(ok)p=await response.json();
     else{
@@ -67,9 +70,11 @@ try {
     2,
   );
   // Published snapshot is accessible without the owner's cookie and contains no history.
-  const published=await post(path+"/publication",{version:1});
+  assert.equal((await (await fetch(url+path+"/publication",{headers:{cookie}})).json()).publication,null);
+  const published=await post(path+"/publication",{version:1,validity:"7"});
   assert.equal(published.status,201);
   const first=await published.json();
+  assert.ok(Date.parse(first.expires_at)>Date.now());
   const shareUrl="http://127.0.0.1:13901/api/publications/"+first.slug;
   const publicVersion=await (await fetch(shareUrl)).json();
   assert.equal(publicVersion.version,1);

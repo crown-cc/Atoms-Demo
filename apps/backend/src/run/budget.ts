@@ -1,10 +1,8 @@
+import {positiveInt as cap} from "../config/limits.js";
 // Single-process demo protection, not a billing-grade distributed quota.
 type Counter = {day:string;total:number};
 const sessions = new Map<string,Counter>();
 let global:Counter={day:"",total:0};
-function cap(name:string, fallback:number) {
- const v=Number(process.env[name]);return Number.isSafeInteger(v)&&v>0?v:fallback;
-}
 export function reserveRun(owner:string, activeRuns:number, now=new Date()) {
  const day=now.toISOString().slice(0,10);
  if(global.day!==day){global={day,total:0};sessions.clear()}

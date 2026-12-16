@@ -8,7 +8,7 @@ import { createResearchTools } from "./research/research-tools.js";
 import { clarificationTool } from "./product/clarification.js";
 import { needsPlanning, planProduct } from "./product/planner.js";
 import { createArtifactTools } from "./engineer/artifact-tools.js";
-import { activityTracker, type ActivitySink } from "./core/activity.js";
+import { activityTracker, trackPhase, type ActivitySink } from "./core/activity.js";
 import { limits } from "../config/limits.js";
 
 export class GenerationFailure extends Error {}
@@ -19,7 +19,7 @@ export async function build(p:Project, signal:AbortSignal, step:(s:string)=>void
   if(p.task) step("任务类型 · "+p.task.name);
   if(needsPlanning(p,!!base,!!repair)) {
     step("产品 Agent · 分析需求");
-    await planProduct(p,signal,activity);
+    await trackPhase("product","model",p.run,activity,()=>planProduct(p,signal,activity));
     if(p.question) return;
     if(p.plan) step("产品 Agent · 已形成需求与验收计划");
   }
@@ -58,11 +58,13 @@ export async function build(p:Project, signal:AbortSignal, step:(s:string)=>void
   });
   step("工程 Agent · 正在构建应用");
   const request={abortSignal:signal,prompt:JSON.stringify(contextFor(p,base))};
-  if(update){
-    const result=await agent.stream(request);
-    const trace=activityTracker("engineer",activity);
-    try { for await(const part of result.fullStream) { trace.consume(part as Parameters<typeof trace.consume>[0]); if(part.type==="error") throw part.error; } } finally { trace.finish(); }
-  }else await agent.generate(request);
+  await trackPhase("engineer","model",p.run,activity,async()=>{
+    if(update){
+      const result=await agent.stream(request);
+      const trace=activityTracker("engineer",activity,undefined,p.run);
+      try { for await(const part of result.fullStream) { trace.consume(part as Parameters<typeof trace.consume>[0]); if(part.type==="error") throw part.error; } } finally { trace.finish(); }
+    }else await agent.generate(request);
+  });
   signal.throwIfAborted();
   if(!p.question&&!p.candidate) throw new GenerationFailure(engineer.failure?"网页校验未通过，"+engineer.failure.slice(0,100):"本轮生成未输出完整网页");
 }

@@ -18,9 +18,9 @@ async function responseJson<T>(response:Response):Promise<T> {
 }
 function nameOf(v:Version, project:Project){return v.filename || project.title.replace(/[<>:"/\\|?*]/g,"-")+".html";}
 function sizeOf(v:Version){return (new Blob([v.html]).size/1024).toFixed(1)+" KB";}
-export function ArtifactWorkspace({project,version,selectVersion,running,mode,setMode,activities,activityId,setActivityId}:{
+export function ArtifactWorkspace({project,version,selectVersion,running,mode,setMode,activities,activityId,setActivityId,editVersion}:{
  project:Project;version:number;selectVersion:(n:number)=>void;running:boolean;
- mode:WorkspaceMode;setMode:(m:WorkspaceMode)=>void;activities:Activity[];activityId?:string;setActivityId:(id:string)=>void;
+ mode:WorkspaceMode;setMode:(m:WorkspaceMode)=>void;activities:Activity[];activityId?:string;setActivityId:(id:string)=>void;editVersion:(index:number)=>void;
 }) {
  const artifact=project.versions.at(version), number=version===-1?project.versions.length:version+1;
  const [mobile,setMobile]=useState(false),[revision,setRevision]=useState(0);
@@ -35,7 +35,7 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
  useEffect(()=>{
   const controller=new AbortController();
   fetch("/api/projects/"+project.id+"/publication",{cache:"no-store",signal:controller.signal})
-   .then(r=>responseJson<Publication|null>(r)).then(result=>{if(!controller.signal.aborted)setPublication(result)})
+   .then(r=>responseJson<{publication:Publication|null}>(r)).then(result=>{if(!controller.signal.aborted)setPublication(result.publication)})
    .catch(e=>{if(!controller.signal.aborted)setError(String(e.message||e))});
   return ()=>controller.abort();
  },[project.id]);
@@ -91,7 +91,7 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
      <div className="fileIcon"><FileCode2 size={24}/></div>
      <div className="fileInfo"><b>{nameOf(v,project)} <span>v{i+1}</span></b><small>HTML · {sizeOf(v)}{v.createdAt?" · "+new Date(v.createdAt).toLocaleString():""}{i===project.versions.length-1?" · 当前版本":""}</small></div>
      <button className="iconButton" title="预览此版本" aria-label="预览此版本" onClick={()=>openVersion(i)}><Eye size={17}/></button>
-     <button className="iconButton" title="基于此版本修改" aria-label="基于此版本修改" disabled={running} onClick={()=>openVersion(i)}><Pencil size={17}/></button>
+     <button className="iconButton" title="基于此版本修改" aria-label="基于此版本修改" disabled={running} onClick={()=>editVersion(i===project.versions.length-1?-1:i)}><Pencil size={17}/></button>
      <a className="iconButton" href={base+"/index.html"} download title="下载 HTML" aria-label="下载 HTML"><Download size={17}/></a>
      {project.task?.id==="slides"&&<a className="iconButton" href={base+"/slides.pptx"} download title="下载 PPTX"><Presentation size={17}/></a>}
      {project.task?.id==="document"&&<a className="iconButton" href={base+"/document.docx"} download title="下载 DOCX"><FileText size={17}/></a>}
