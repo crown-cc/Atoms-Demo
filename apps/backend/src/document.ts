@@ -8,9 +8,13 @@ import {
   TableRow,
   WidthType,
   TextRun,
+  ImageRun,
+  AlignmentType,
+  type ParagraphChild,
 } from "docx";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import {exportTheme} from "./artifact/export-theme.js";
+import {embeddedImage,contain,declarations,hexColor,fontPoints,attribute} from "./artifact/office-content.js";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Block = Paragraph | Table;
@@ -49,21 +53,35 @@ function text(node: Node): string {
   return children(node).map(text).join("");
 }
 
-function inline(n:Node,style:{bold?:boolean;italics?:boolean}={}):TextRun[]{
+type RunStyle={bold?:boolean;italics?:boolean;color?:string;size?:number};
+function inline(n:Node,style:RunStyle={}):ParagraphChild[]{
  if("value" in n)return n.value?[new TextRun({text:n.value,...style})]:[];
  if("tagName" in n){
   if(ignored.has(n.tagName)||n.attrs.some(a=>a.name==="hidden"))return [];
   if(n.tagName==="br")return [new TextRun({break:1})];
-  if(n.tagName==="img")return [new TextRun({text:n.attrs.find(a=>a.name==="alt")?.value??"",italics:true})];
-  style={...style,...(["strong","b"].includes(n.tagName)?{bold:true}:{}),...(["em","i"].includes(n.tagName)?{italics:true}:{})};
+  if(n.tagName==="img"){
+   const image=embeddedImage(n);
+   if(image){const size=contain(image,600,560);return [new ImageRun({type:image.type,data:image.data,transformation:{width:Math.max(1,Math.round(size.width)),height:Math.max(1,Math.round(size.height))}})]}
+   const alt=attribute(n,"alt");return alt?[new TextRun({text:"[配图] "+alt,italics:true})]:[];
+  }
+  const css=declarations(attribute(n,"style")),color=hexColor(css.get("color")),size=fontPoints(css.get("font-size"));
+  style={...style,...(["strong","b"].includes(n.tagName)||/^(bold|[6-9]00)$/.test(css.get("font-weight")??"")?{bold:true}:{}),...(["em","i"].includes(n.tagName)||css.get("font-style")==="italic"?{italics:true}:{}),...(color?{color}:{}),...(size?{size:Math.round(size*2)}:{})};
  }
  return children(n).flatMap(c=>inline(c,style));
+}
+function alignment(n:Node){
+ if(!("tagName" in n))return undefined;
+ const align=declarations(attribute(n,"style")).get("text-align");
+ return align==="center"?AlignmentType.CENTER:align==="right"?AlignmentType.RIGHT:align==="justify"?AlignmentType.JUSTIFIED:undefined;
+}
+function positiveSpan(n:DefaultTreeAdapterMap["element"],name:string){
+ const value=Number(attribute(n,name)??1);return Number.isInteger(value)&&value>1&&value<=100?value:undefined;
 }
 function rows(node: Node): TableRow[] {
   if ("tagName" in node && node.tagName === "tr") {
     const cells = children(node).flatMap((cell) =>
       "tagName" in cell && ["th", "td"].includes(cell.tagName)
-        ? [new TableCell({children:[new Paragraph({children:inline(cell,{bold:cell.tagName==="th"})})],...(cell.tagName==="th"?{shading:{fill:"EEF2F5"}}:{})})]
+        ? [new TableCell({children:[new Paragraph({children:inline(cell,{bold:cell.tagName==="th"}),alignment:alignment(cell)})],columnSpan:positiveSpan(cell,"colspan"),rowSpan:positiveSpan(cell,"rowspan"),...(hexColor(declarations(attribute(cell,"style")).get("background-color"))?{shading:{fill:hexColor(declarations(attribute(cell,"style")).get("background-color"))!}}:cell.tagName==="th"?{shading:{fill:"EEF2F5"}}:{})})]
         : [],
     );
     return cells.length ? [new TableRow({ children: cells,tableHeader:children(node).some(c=>"tagName" in c&&c.tagName==="th") })] : [];
@@ -89,19 +107,29 @@ function blocks(node: Node): Block[] {
         ]
       : [];
   }
+  if(tag==="img"){const runs=inline(node);return runs.length?[new Paragraph({children:runs,alignment:alignment(node)})]:[];}
   const heading = /^h([1-6])$/.exec(tag);
   if (heading || ["p", "li", "blockquote", "figcaption", "pre"].includes(tag)) {
     const content = text(node).trim();
-    return content
+    return content || inline(node).some(run=>run instanceof ImageRun)
       ? [
           new Paragraph({
             children:[...(tag==="li"?[new TextRun("• ")]:[]),...inline(node)],
             heading: heading ? headings[Number(heading[1]) - 1] : undefined,
+            alignment:alignment(node),
           }),
         ]
       : [];
   }
-  return children(node).flatMap(blocks);
+  // Keep adjacent inline children in one paragraph rather than splitting each span into its own line.
+  const output:Block[]=[];let pending:ParagraphChild[]=[];
+  const flush=()=>{if(pending.length)output.push(new Paragraph({children:pending,alignment:alignment(node)}));pending=[]};
+  for(const child of children(node)){
+    if("value" in child){if(child.value.trim()||pending.length)pending.push(...inline(child));continue;}
+    if("tagName" in child&&["span","a","strong","b","em","i","small","mark","code","br"].includes(child.tagName)){pending.push(...inline(child));continue;}
+    flush();output.push(...blocks(child));
+  }
+  flush();return output;
 }
 
 export function wordDocument(html: string) {

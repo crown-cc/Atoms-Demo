@@ -9,3 +9,5 @@ description: Original Forma slide composition and native PPTX export guidance.
 若双栏容器外还有正文，导出回退为普通正文版式以保留全部文字，不擅自删除内容。
 
 若用户给出页数范围（如 10–12 页），选择范围内符合内容需求的页数即可，不必取上限；明确指定总页数时严格遵守。修改某一页的指令不是新的总页数要求。
+
+导出器会保留每页独立的内联纯色 background/background-color 与 color（六位或三位十六进制）。使用明确的语义内容与本地嵌入 PNG/JPEG 时，PPTX 会保留可编辑文字及栅格图片；含图时采用图文布局，非图片文字仍保留。远程配图只有在获得可信本地图片数据后才能嵌入，未嵌入图片以明确的 alt 文本表示。不能承诺 CSS 卡片、渐变、SVG、图表和交互的像素级复现。
