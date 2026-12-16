@@ -36,6 +36,7 @@ export type Version = {
 export type Model = "deepseek-flash" | "deepseek-v4-pro";
 export type Effort = "off" | "low" | "high" | "max";
 export type ProductPlan = { goal:string; features:string[]; design:string; acceptance:string[] };
+export type FailedDraft = { version:Version; issue:string; failedAt:string };
 export type Project = {
   plan?: ProductPlan;
   pinned?: boolean;
@@ -53,6 +54,7 @@ export type Project = {
   progress?: Progress;
   repaired?: boolean;
   candidate?: Version;
+  failedDraft?: FailedDraft;
   status: string;
   run?: string;
   steps: string[];

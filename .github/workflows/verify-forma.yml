@@ -1,7 +1,7 @@
 name: Verify Forma
 on:
   push:
-    branches: ["master", "20261216-forma-agent-workspace"]
+    branches: ["master", "20261216-forma-agent-workspace", "20261217-artifact-quality"]
   pull_request:
     branches: ["master"]
 permissions:

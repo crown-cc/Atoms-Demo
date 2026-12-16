@@ -738,7 +738,7 @@ export default function Home() {
                       ))}
                       {!!v?.assets.length && <details className="trace"><summary>参考资料</summary><Sources assets={v.assets}/></details>}
                       {tracking && !running && !p.candidate && (
-                        <button onClick={retry}>重新生成</button>
+                        <div className="choices">{p.failedDraft&&<button onClick={()=>void act(p,"retryDraft")}>继续修复草稿</button>}<button onClick={retry}>重新生成</button></div>
                       )}
                     </>
                   )}

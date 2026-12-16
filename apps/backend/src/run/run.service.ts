@@ -24,8 +24,10 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
     if (p.run !== b.run) throw new ConflictException();
     if (b.kind === "preview" && (p.status !== "waiting_preview" || typeof b.ok !== "boolean")) throw new ConflictException();
     const previous = p.run!;
-    const repair =
-      b.kind === "preview" && b.ok === false && p.candidate && !p.repaired
+    if(b.kind==="retryDraft"&&(!p.failedDraft||active.has(id)||p.candidate))throw new ConflictException("没有可继续修复的草稿");
+    const repair = b.kind==="retryDraft"&&p.failedDraft
+      ? {draft:p.failedDraft.version,issue:p.failedDraft.issue}
+      : b.kind === "preview" && b.ok === false && p.candidate && !p.repaired
         ? {
             draft: p.candidate,
             issue:
@@ -49,7 +51,11 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
           p.history.push({ role: "assistant", text: p.candidate.summary, activity:p.activity?.slice(), version:p.versions.length });
           delete p.activity;
           p.status = "idle";
-        } else p.status = "自动修复后预览仍异常，本次修改未发布";
+          delete p.failedDraft;
+        } else {
+          p.failedDraft={version:p.candidate,issue:"浏览器启动检查未通过",failedAt:new Date().toISOString()};
+          p.status = "自动修复后预览仍异常，草稿已保留";
+        }
       } else {
         active.get(id)?.abort();
         p.status = "已停止";
@@ -94,10 +100,12 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
     if (repair) {
       const event=p.activity?.find(a=>a.tool==="preview"&&a.status==="running");
       if(event){event.status="failed";event.durationMs=Math.max(0,Date.now()-Date.parse(event.startedAt));event.result=repair.issue;}
-      p.repaired = true;
+      p.repaired = b.kind!=="retryDraft";
+      p.failedDraft={version:repair.draft,issue:repair.issue,failedAt:new Date().toISOString()};
       delete p.candidate;
     } else {
       delete p.repaired;
+      delete p.failedDraft;
       const index = b.baseIndex ?? p.versions.length - 1;
       if (!Number.isInteger(index) || index < -1 || index >= p.versions.length)
         throw new BadRequestException();
@@ -137,7 +145,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
     try {
       send({ run: p.run });
       if (repair) {
-        const text = "预览未通过，自动修复 1/1";
+        const text = b.kind==="retryDraft"?"继续修复已保留的草稿":"预览未通过，自动修复 1/1";
         p.steps.push(text);
         send({ text });
       }
@@ -175,6 +183,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       if(p.candidate){const event:Activity={id:p.run+":runtime:preview",role:"runtime",tool:"preview",status:"running",startedAt:new Date().toISOString(),input:{filename:p.candidate.filename}};(p.activity??=[]).push(event);send({activity:event});}
       if (p.question) { p.history.push({ role: "assistant", text: p.question, activity:p.activity?.slice() }); delete p.activity; }
     } catch (e) {
+      if(p.candidate)p.failedDraft={version:p.candidate,issue:"生成或检查中断",failedAt:new Date().toISOString()};
       delete p.candidate;
       delete p.question;
       p.status =

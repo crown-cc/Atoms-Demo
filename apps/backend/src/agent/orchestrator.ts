@@ -36,7 +36,7 @@ export async function build(p:Project, signal:AbortSignal, step:(s:string)=>void
       "\n" +
       taskPrompt(p.task) +
       (repair
-        ? "\n当前草稿预览失败，优先使用 patchHtml 精准修复，必要时再调用 generateHtml，禁止追问。" +
+        ? "\n当前草稿存在验收问题，先结合用户实际要求与错误证据判断原因；优先使用 patchHtml 精准修复，必要时再调用 generateHtml，禁止追问。不得绕过安全或语法规则。" +
           repair.issue
         : ""),
 

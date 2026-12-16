@@ -49,6 +49,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
             );
             p.candidate = { ...page, format, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
             failedDraft=undefined;
+            delete p.failedDraft;
             step("网页结构与脚本语法通过检查 · "+(Buffer.byteLength(page.html)/1024).toFixed(1)+" KiB");
           } catch (e) {
             failure =
@@ -60,6 +61,8 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
                   ? e.message
                   : "网页格式异常";
             failedDraft=/<\/html>\s*$/i.test(html)?{html,format}:undefined;
+            // The unverified draft is private recovery data, never a published version.
+            if(failedDraft)p.failedDraft={version:{html,format,summary,assets:[...assets],parent:p.baseIndex},issue:failure,failedAt:new Date().toISOString()};
             step("校验未通过 · " + failure.slice(0, 160));
             if (++writes < policy.maxWrites) step("正在修复 " + writes + "/" + (policy.maxWrites-1));
             return "请保留原有内容并修正：" + failure+(failedDraft?"。优先调用 patchHtml 对刚才失败的草稿进行精准修复，勿重复输出全文。":"。重新生成精简且完整的 HTML。");

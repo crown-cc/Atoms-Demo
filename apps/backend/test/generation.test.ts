@@ -64,3 +64,15 @@ test("HTML normalization accepts harmless optional wrappers, trailing comments a
  assert.throws(()=>run('<!doctype html><html><script>unfinished'),/缺少结束标签/);
  assert.throws(()=>run('<!doctype html><html><iframe src="https://example.com"></iframe></html>'));
 });
+
+import {createArtifactTools} from "../src/agent/engineer/artifact-tools.js";
+test("invalid artifact remains private recovery data rather than a published version",async()=>{
+ const p:Project={id:"draft",title:"Draft",history:[],versions:[],steps:[],status:"running"};
+ const tools=createArtifactTools(p,undefined,[],()=>{});
+ const ctx={toolCallId:"draft",messages:[]};
+ await tools.generateHtml.execute!({html:"<!doctype html><html><script>let =</script></html>",summary:"draft"},ctx);
+ assert.equal(p.candidate,undefined);assert.equal(p.versions.length,0);
+ assert.match(p.failedDraft!.issue,/脚本语法错误/);
+ await tools.patchHtml.execute!({summary:"fixed",edits:[{before:"let =",after:"let count=0;"}]},ctx);
+ assert.ok(p.candidate);assert.equal(p.failedDraft,undefined);
+});
