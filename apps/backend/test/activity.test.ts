@@ -30,3 +30,14 @@ test("model step telemetry separates round duration from tool logs",()=>{
  trace.consume({type:"finish-step",finishReason:"tool-calls",usage:{inputTokens:80,outputTokens:30}});
  const event=events.at(-1)!;assert.equal(event.tool,"modelStep");assert.equal(event.durationMs,1200);assert.deepEqual(event.result,{finishReason:"tool-calls",inputTokens:80,outputTokens:30});
 });
+
+test("streamed reasoning activity never exposes raw reasoning and reports first output",()=>{
+ let now=1000;const events:Activity[]=[];const trace=activityTracker("engineer",a=>events.push(a),()=>now);
+ trace.consume({type:"start-step"});now+=500;
+ trace.consume({type:"reasoning-start",id:"r"});now+=1600;
+ const chunk={type:"reasoning-delta",id:"r",text:"PRIVATE THOUGHT"};trace.consume(chunk);now+=200;
+ trace.consume({type:"reasoning-end",id:"r"});trace.consume({type:"finish-step",finishReason:"tool-calls",usage:{inputTokens:50,outputTokens:20}});
+ assert.equal(events.filter(e=>e.tool==="reasoning").at(-1)?.status,"completed");
+ assert.equal((events.at(-1)?.result as {firstOutputMs:number}).firstOutputMs,500);
+ assert.doesNotMatch(JSON.stringify(events),/PRIVATE THOUGHT/);
+});

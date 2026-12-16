@@ -4,6 +4,7 @@ import { ExternalLink, Globe, Monitor, Smartphone, RefreshCw, GalleryVerticalEnd
 import type { Project, Activity, Version } from "@atoms/contracts";
 import { Preview } from "./preview";
 import { ActivityDetail } from "./activity";
+import {artifactFormat,artifactName,artifactDownload} from "./artifact-format";
 
 export type WorkspaceMode = "preview" | "files" | "activity";
 type Publication={slug:string;version:number;expires_at?:string|null};
@@ -23,6 +24,7 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
  mode:WorkspaceMode;setMode:(m:WorkspaceMode)=>void;activities:Activity[];activityId?:string;setActivityId:(id:string)=>void;editVersion:(index:number)=>void;
 }) {
  const artifact=project.versions.at(version), number=version===-1?project.versions.length:version+1;
+ const format=artifact?artifactFormat(artifact,project):"html";
  const [mobile,setMobile]=useState(false),[revision,setRevision]=useState(0);
  const [publication,setPublication]=useState<Publication|null>(null);
  const [validity,setValidity]=useState<Validity>("forever"),[sharing,setSharing]=useState(false),[copied,setCopied]=useState(false),[error,setError]=useState("");
@@ -64,7 +66,7 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
    {artifact&&<button className="actionButton primaryAction" onClick={openShare}><Share2 size={16}/>{publication&&!expired?"分享":"发布分享"}</button>}
   </nav>
   {artifact&&mode==="preview"&&<div className="workspaceToolbar">
-   <div className="artifactTitle"><Globe size={17}/><span>{nameOf(artifact,project)}</span></div>
+   <div className="artifactTitle">{format==="pptx"?<Presentation size={17}/>:format==="docx"?<FileText size={17}/>:<Globe size={17}/>}<span>{artifactName(artifact,project)}</span></div>
    <select aria-label="选择作品版本" value={version} onChange={e=>selectVersion(+e.target.value)}>
     {project.versions.map((_,i)=><option key={i} value={i===project.versions.length-1?-1:i}>v{i+1}{i===project.versions.length-1?" · 当前":""}</option>)}
    </select>
@@ -74,7 +76,7 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
     <button className="iconButton" aria-label="手机预览" title="手机预览" aria-pressed={mobile} onClick={()=>setMobile(true)}><Smartphone size={17}/></button>
    </div>
    <button className="iconButton" aria-label="刷新预览" title="刷新预览" onClick={()=>setRevision(n=>n+1)}><RefreshCw size={16}/></button>
-   <a className="iconButton" href={path+"/index.html"} title="下载 HTML" aria-label="下载 HTML" download><Download size={16}/></a>
+   <a className="iconButton" href={path+artifactDownload(format)} title={"下载 "+format.toUpperCase()} aria-label={"下载 "+format.toUpperCase()} download><Download size={16}/></a>
    {publication&&!expired&&<a className="iconButton" href={share} target="_blank" rel="noreferrer" title="打开已发布应用" aria-label="打开已发布应用"><ExternalLink size={16}/></a>}
   </div>}
   {error&&!shareOpen&&<div className="inlineError" role="alert"><AlertCircle size={16}/><span>{error}</span><button className="iconButton" aria-label="关闭错误" onClick={()=>setError("")}><X size={16}/></button></div>}
@@ -87,20 +89,20 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
    {!artifact&&<div className="workspaceEmpty"><FileText size={32}/><b>暂无文件</b><small>应用完成后将在此展示</small></div>}
    {project.versions.map((v,i)=>{
     const base="/api/projects/"+project.id+"/versions/"+(i+1);
+    const kind=artifactFormat(v,project);
     return <div className="fileCard" key={i}>
-     <div className="fileIcon"><FileCode2 size={24}/></div>
-     <div className="fileInfo"><b>{nameOf(v,project)} <span>v{i+1}</span></b><small>HTML · {sizeOf(v)}{v.createdAt?" · "+new Date(v.createdAt).toLocaleString():""}{i===project.versions.length-1?" · 当前版本":""}</small></div>
+     <div className="fileIcon">{kind==="pptx"?<Presentation size={24}/>:kind==="docx"?<FileText size={24}/>:<FileCode2 size={24}/>}</div>
+     <div className="fileInfo"><b>{artifactName(v,project)} <span>v{i+1}</span></b><small>{kind.toUpperCase()}{kind==="html"?" · "+sizeOf(v):" · 可编辑导出"}{v.createdAt?" · "+new Date(v.createdAt).toLocaleString():""}{i===project.versions.length-1?" · 当前版本":""}</small></div>
      <button className="iconButton" title="预览此版本" aria-label="预览此版本" onClick={()=>openVersion(i)}><Eye size={17}/></button>
      <button className="iconButton" title="基于此版本修改" aria-label="基于此版本修改" disabled={running} onClick={()=>editVersion(i===project.versions.length-1?-1:i)}><Pencil size={17}/></button>
-     <a className="iconButton" href={base+"/index.html"} download title="下载 HTML" aria-label="下载 HTML"><Download size={17}/></a>
-     {(v.format??(project.task?.id==="slides"?"pptx":"html"))==="pptx"&&<a className="iconButton" href={base+"/slides.pptx"} download title="下载 PPTX"><Presentation size={17}/></a>}
-     {(v.format??(project.task?.id==="document"?"docx":"html"))==="docx"&&<a className="iconButton" href={base+"/document.docx"} download title="下载 DOCX"><FileText size={17}/></a>}
+     <a className="iconButton" href={base+artifactDownload(kind)} download title={"下载 "+kind.toUpperCase()} aria-label={"下载 "+kind.toUpperCase()}><Download size={17}/></a>
+     {kind!=="html"&&<a className="iconButton" href={base+"/index.html"} download title="下载网页版 HTML" aria-label="下载网页版 HTML"><Globe size={17}/></a>}
      {v.csv&&<a className="iconButton" href={"data:text/csv;charset=utf-8,%EF%BB%BF"+encodeURIComponent(v.csv)} download={nameOf(v,project).replace(/\.html$/i,".csv")} title="下载 CSV"><Table2 size={17}/></a>}
     </div>;
    }).reverse()}
   </div>}
   <dialog ref={modal} className="shareDialog" onCancel={()=>setShareOpen(false)} onClose={()=>setShareOpen(false)}>
-   <div className="dialogTitle"><div><h2>分享 HTML 页面</h2><small>{artifact?nameOf(artifact,project):project.title} · v{number}</small></div><button className="iconButton" aria-label="关闭分享" onClick={()=>setShareOpen(false)}><X size={20}/></button></div>
+   <div className="dialogTitle"><div><h2>{format==="html"?"分享 HTML 页面":"分享在线预览"}</h2><small>{artifact?artifactName(artifact,project):project.title} · v{number}</small></div><button className="iconButton" aria-label="关闭分享" onClick={()=>setShareOpen(false)}><X size={20}/></button></div>
    <label className="shareLabel">链接有效期</label>
    <div className="validitySwitch">{([{id:"7",label:"7 天"},{id:"30",label:"30 天"},{id:"forever",label:"永久"}] as const).map(item=><button key={item.id} aria-pressed={validity===item.id} onClick={()=>setValidity(item.id)}>{item.label}</button>)}</div>
    <p className="shareNote">生成公开访问链接，仅分享应用产物，不包含私有对话。后续修改不会自动更新线上版本。</p>

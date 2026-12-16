@@ -8,11 +8,11 @@ const tools:Record<string,{title:string;icon:typeof Search}> = {
  askUser:{title:"需求澄清",icon:MessageCircleQuestion},submitPlan:{title:"制定应用方案",icon:ListChecks},
  generateHtml:{title:"生成应用文件",icon:FileCode2},patchHtml:{title:"修改应用文件",icon:FileCode2},
  loadSkill:{title:"加载专业技能",icon:BookOpen},getIcons:{title:"获取图标",icon:Shapes},getCurrentTime:{title:"获取当前时间",icon:Clock3},
- preview:{title:"检查应用预览",icon:CheckCircle2},model:{title:"模型执行",icon:Clock3},modelStep:{title:"模型回合",icon:Clock3},
+ preview:{title:"检查应用预览",icon:CheckCircle2},model:{title:"模型执行",icon:Clock3},modelStep:{title:"模型回合",icon:Clock3},reasoning:{title:"模型推理",icon:Clock3},
 };
 export function activityLabel(a:Activity){if(a.tool==="model")return a.role==="product"?"分析需求与规划":"构建与迭代应用";return tools[a.tool]?.title??a.tool;}
 function short(a:Activity) {
- if(a.tool==="modelStep"){const round=(a.input as {round?:number}|undefined)?.round;return "第 "+(round??"—")+" 轮"+(a.durationMs===undefined?" · 执行中":" · "+duration(a.durationMs));}
+ if(a.tool==="modelStep"){const round=(a.input as {round?:number}|undefined)?.round;return "第 "+(round??"—")+" 轮 · "+(a.durationMs===undefined?(a.summary||"等待模型响应"):duration(a.durationMs));}
  const input=a.input as Record<string,unknown>|undefined;
  const result=a.result as Record<string,unknown>|undefined;
  if(a.tool==="loadSkill"&&Array.isArray(result?.loaded))return result.loaded.join(" · ");
@@ -61,8 +61,8 @@ export function ActivityDetail({activity,events,select}:{activity?:Activity;even
  return <div className="activityDetail">
    <div className="detailHeader"><div><small>{activity.role==="product"?"Product Agent":activity.role==="runtime"?"Runtime":"Engineer Agent"} · {activity.tool}</small><h2>{activityLabel(activity)}</h2></div><span className={"activityStatus "+activity.status}>{activity.status==="running"?"执行中":activity.status==="failed"?"未通过":"已完成"}</span></div>
    <div className="detailMeta"><Clock3 size={15}/>{duration(activity.durationMs??(activity.status==="running"?Math.max(0,now-Date.parse(activity.startedAt)):undefined))} <span>步骤 {index+1} / {events.length}</span></div>
-   <div className="detailSection"><h3>业务输入</h3><Data value={activity.input}/></div>
-   <div className="detailSection"><h3>工具返回</h3><Data value={activity.result}/></div>
+   <div className="detailSection"><h3>{activity.tool==="reasoning"||activity.tool==="modelStep"?"执行信息":"业务输入"}</h3><Data value={activity.input}/></div>
+   <div className="detailSection"><h3>{activity.tool==="reasoning"||activity.tool==="modelStep"?"运行指标":"工具返回"}</h3><Data value={activity.result}/></div>
    <div className="detailNavigation"><button disabled={index<=0} onClick={()=>select(events[index-1].id)}>上一步</button><button disabled={index<0||index>=events.length-1} onClick={()=>select(events[index+1].id)}>下一步</button><button disabled={index===events.length-1} onClick={()=>select(events.at(-1)!.id)}>回到最新</button></div>
  </div>;
 }

@@ -32,21 +32,36 @@ export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=
  const calls=new Map<string,Activity>();
  function emit(a:Activity){calls.set(a.id,a);sink?.({...a});}
  let round=0, roundKey:string|undefined;
+ let reasoningKey:string|undefined, firstOutput:number|undefined, lastTick=0, deltas=0;
+ function finishReasoning(){if(!reasoningKey)return;const a=calls.get(reasoningKey);if(a?.status==="running")emit({...a,status:"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),summary:"模型推理阶段结束"});reasoningKey=undefined;}
  function consume(part:Chunk) {
   if(part.type==="start-step") {
-    roundKey=prefix+"step:"+(++round);
+    roundKey=prefix+"step:"+(++round);firstOutput=undefined;deltas=0;lastTick=0;
     emit({id:roundKey,role,tool:"modelStep",status:"running",startedAt:new Date(now()).toISOString(),input:{round}});
     return;
   }
+  if(roundKey&&["reasoning-start","reasoning-delta","text-start","text-delta","tool-input-start","tool-call"].includes(part.type)){
+    const a=calls.get(roundKey);
+    if(firstOutput===undefined){firstOutput=now();if(a)emit({...a,summary:"模型已开始输出",result:{firstOutputMs:Math.max(0,firstOutput-Date.parse(a.startedAt))}});}
+  }
+  if(roundKey&&(part.type==="reasoning-start"||part.type==="reasoning-delta")){
+    if(!reasoningKey){reasoningKey=roundKey+":reasoning";emit({id:reasoningKey,role,tool:"reasoning",status:"running",startedAt:new Date(now()).toISOString(),summary:"模型正在推理"});lastTick=now();}
+    if(part.type==="reasoning-delta"){deltas++;if(now()-lastTick>=1500){const a=calls.get(reasoningKey)!;emit({...a,result:{receivedChunks:deltas},summary:"正在接收推理输出"});lastTick=now();}}
+    return;
+  }
+  if(part.type==="reasoning-end"){finishReasoning();return;}
+  if(part.type==="tool-input-start"||part.type==="text-start"||part.type==="tool-call")finishReasoning();
   if(part.type==="finish-step"&&roundKey){
+    finishReasoning();
     const a=calls.get(roundKey);const usage=data(part.usage);
-    if(a)emit({...a,status:part.finishReason==="length"||part.finishReason==="error"?"failed":"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),result:{finishReason:safeText(part.finishReason,80),inputTokens:typeof usage.inputTokens==="number"?usage.inputTokens:undefined,outputTokens:typeof usage.outputTokens==="number"?usage.outputTokens:undefined},summary:"模型回合 "+round});
+    if(a)emit({...a,status:part.finishReason==="length"||part.finishReason==="error"?"failed":"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),result:{...(firstOutput===undefined?{}:{firstOutputMs:Math.max(0,firstOutput-Date.parse(a.startedAt))}),finishReason:safeText(part.finishReason,80),inputTokens:typeof usage.inputTokens==="number"?usage.inputTokens:undefined,outputTokens:typeof usage.outputTokens==="number"?usage.outputTokens:undefined},summary:"模型回合 "+round});
     roundKey=undefined;return;
   }
   const id=part.toolCallId??part.id;
   if(!id || !part.toolName && !calls.has(prefix+id))return;
   const key=prefix+id;
   const previous=calls.get(key);
+  if(part.type==="tool-input-delta"&&previous?.status==="running"&&now()-lastTick>=1500){emit({...previous,summary:previous.tool==="generateHtml"?"正在接收应用文件":"正在接收工具参数"});lastTick=now();return;}
   if(part.type==="tool-input-start"||part.type==="tool-call") {
    emit({...previous,id:key,role,tool:part.toolName??previous!.tool,status:"running",startedAt:previous?.startedAt??new Date(now()).toISOString(),...(part.type==="tool-call"?{input:publicInput(part.toolName??previous!.tool,part.input)}:{})});
   }

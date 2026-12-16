@@ -27,6 +27,7 @@ import {
   Sources,
 } from "./workspace";
 import { ArtifactWorkspace, type WorkspaceMode } from "./artifact-workspace";
+import {artifactFormat,artifactName} from "./artifact-format";
 import { ActivityTimeline } from "./activity";
 import { Capabilities } from "./capabilities";
 import { Templates } from "./templates";
@@ -625,7 +626,7 @@ export default function Home() {
                       {!!m.activity?.length&&<ActivityTimeline events={m.activity} selected={activityId} onSelect={inspectActivity}/>}
                       {!(p.question && i===p.history.length-1)&&<p className={m.role}>{m.text}</p>}
                       {m.version && p.versions[m.version-1] && <button className="artifact versionCard" onClick={()=>openVersion(m.version===p.versions.length?-1:m.version!-1)}>
-                        <GalleryVerticalEnd size={20}/><span><b>{p.versions[m.version-1].filename||p.title+".html"}</b><small>HTML · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
+                        <GalleryVerticalEnd size={20}/><span><b>{artifactName(p.versions[m.version-1],p)}</b><small>{artifactFormat(p.versions[m.version-1],p).toUpperCase()} · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
                       </button>}
                     </div>
                   ))}
@@ -656,7 +657,7 @@ export default function Home() {
                         <button className={"artifact versionCard " + ((ver === i || (ver === -1 && i === p.versions.length - 1)) ? "selectedVersion" : "")}
                           key={i} onClick={() => openVersion(i === p.versions.length - 1 ? -1 : i)}>
                           <GalleryVerticalEnd size={22} />
-                          <span><b>{artifact.filename||p.title+".html"} · v{i + 1}</b><small>{artifact.summary}</small></span>
+                          <span><b>{artifactName(artifact,p)} · v{i + 1}</b><small>{artifact.summary}</small></span>
                           <ArrowUpRight size={16} />
                         </button>
                       ))}
