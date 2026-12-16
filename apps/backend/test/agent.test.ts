@@ -184,3 +184,47 @@ test("UI skill keeps scene through follow-ups and enforces asset types", () => {
     '<img data-asset-id="photo" alt="湖"><sup data-source-id="ref">1</sup>',
   );
 });
+
+import { preparePage } from "../src/agent.js";
+test("normalizes exact photo references without guessing or retaining unused assets", () => {
+  const assets = [
+    { id: "web1", title: "a", url: "https://a.com" },
+    { id: "web10", title: "b", url: "https://b.com" },
+    {
+      id: "img2",
+      title: "c",
+      url: "https://c.com",
+      image: "https://c.com/photo.jpg",
+    },
+  ];
+  const run = (body: string) =>
+    preparePage(
+      "<!doctype html><html>" + body + "</html>",
+      assets,
+      () => {},
+      () => {},
+    );
+  const page = run(
+    '<img src="https://c.com/photo.jpg"><sup data-source-id=" web10 ">1</sup>',
+  );
+  assert.deepEqual(
+    page.assets.map((a) => a.id),
+    ["web10", "img2"],
+  );
+  assert.match(page.html, /data-asset-id="img2"/);
+  assert.match(page.html, /alt=""/);
+  assert.throws(() => run('<sup data-source-id="img2">1</sup>'), /web1, web10/);
+  assert.throws(() => run('<img src="img2"><script>let =</script>'));
+});
+
+import {contextFor,matchesSubject} from "../src/agent.js";
+test("search evidence must include the subject, not only the weather",()=>{
+ assert.equal(matchesSubject("札幌 冬季 暴雪","黄冈暴雪与寒潮"),false);
+ assert.equal(matchesSubject("札幌 冬季 暴雪","北海道札幌冬季交通"),true);
+});
+test("context keeps original preferences and selected artifact, excludes trace and raw assets",()=>{
+ const p:Project={id:"a",title:"a",history:Array.from({length:16},(_,i)=>({role:i%2?"assistant":"user",text:String(i)})),steps:["private logs"],versions:[],status:"running"};
+ const ctx=contextFor(p,{html:"selected",summary:"x",assets:[{id:"web1",title:"a",url:"https://example.com",summary:"irrelevant"}],steps:["private logs"]});
+ assert.equal(ctx.initial[0].text,"0");assert.equal(ctx.history.length,6);assert.equal(ctx.current?.html,"selected");
+ assert.doesNotMatch(JSON.stringify(ctx),/private logs|irrelevant/);
+});

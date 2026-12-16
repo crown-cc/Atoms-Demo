@@ -5,7 +5,15 @@ export type Asset = {
   image?: string;
   summary?: string;
 };
-export type Version = { html: string; assets: Asset[]; summary: string };
+export type Field = { label: string; options: string[] };
+export type Progress = { draft?: string; summary?: string; results?: Asset[] };
+export type Version = {
+  parent?: number;
+  steps?: string[];
+  html: string;
+  assets: Asset[];
+  summary: string;
+};
 export type Model = "deepseek-flash" | "deepseek-v4-pro";
 export type Effort = "off" | "low" | "high" | "max";
 export type Project = {
@@ -16,6 +24,9 @@ export type Project = {
   history: { role: string; text: string }[];
   versions: Version[];
   question?: string;
+  fields?: Field[];
+  baseIndex?: number;
+  progress?: Progress;
   repaired?: boolean;
   candidate?: Version;
   status: string;

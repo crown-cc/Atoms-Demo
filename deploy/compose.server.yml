@@ -1,0 +1,47 @@
+name: atoms-demo
+x-common: &common
+  restart: unless-stopped
+  logging:
+    options: {max-size: "5m", max-file: "2"}
+services:
+  db:
+    <<: *common
+    image: public.ecr.aws/docker/library/postgres:16-alpine
+    mem_limit: 144m
+    command: [postgres, -c, shared_buffers=24MB, -c, max_connections=25]
+    environment:
+      POSTGRES_USER: atoms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "atoms"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  api:
+    <<: *common
+    image: atoms-demo-api:local
+    command: ["node","dist/main.js"]
+    mem_limit: 192m
+    env_file: ./backend.env
+    environment:
+      DATABASE_URL: postgres://atoms:${POSTGRES_PASSWORD:?}@db:5432/atoms
+      PORT: 3090
+    depends_on:
+      db: {condition: service_healthy}
+  web:
+    <<: *common
+    image: atoms-demo-web:local
+    command: ["node","apps/web/server.js"]
+    mem_limit: 160m
+  gateway:
+    <<: *common
+    image: public.ecr.aws/docker/library/caddy:2-alpine
+    mem_limit: 48m
+    ports: ["127.0.0.1:18400:80"]
+    environment:
+      DOMAIN: ":80"
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on: [web, api]
+volumes:
+  data:

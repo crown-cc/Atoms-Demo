@@ -4,37 +4,12 @@ import { once } from "node:events";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 const mock = createServer((_, res) => {
-  res.setHeader("Content-Type", "application/json");
-  res.end(
-    JSON.stringify({
-      id: "fixture",
-      model: "deepseek-flash",
-      created: 1,
-      choices: [
-        {
-          index: 0,
-          message: {
-            role: "assistant",
-            content: null,
-            tool_calls: [
-              {
-                id: "id1",
-                type: "function",
-                function: {
-                  name: "generateHtml",
-                  arguments: JSON.stringify({
-                    html: "<!doctype html><html><button>Test</button></html>",
-                    summary: "test",
-                  }),
-                },
-              },
-            ],
-          },
-          finish_reason: "tool_calls",
-        },
-      ],
-    }),
-  );
+  res.setHeader("Content-Type","text/event-stream");
+  const args=JSON.stringify({html:"<!doctype html><html><button>Test</button></html>",summary:"test"});
+  const event=(delta,finish_reason=null)=>res.write("data: "+JSON.stringify({id:"fixture",model:"deepseek-flash",created:1,choices:[{index:0,delta,finish_reason}]})+"\n\n");
+  event({role:"assistant",tool_calls:[{index:0,id:"id1",type:"function",function:{name:"generateHtml",arguments:args}}]});
+  event({},"tool_calls");
+  res.end("data: [DONE]\n\n");
 });
 mock.listen(0, "127.0.0.1");
 await once(mock, "listening");
@@ -73,7 +48,16 @@ try {
     p = JSON.parse(stream.trim().split("data: ").at(-1)).project;
     assert.ok(p.candidate);
     const receipt = { kind: "preview", ok, run: p.run };
-    p = await (await post(path + "/action", receipt)).json();
+    assert.match(stream, /"draft":/);
+    const response=await post(path+"/action",receipt);
+    if(ok)p=await response.json();
+    else{
+      p=JSON.parse((await response.text()).trim().split("data: ").at(-1)).project;
+      assert.equal(p.repaired,true);
+      assert.equal(p.versions.length,1);
+      p=await (await post(path+"/action",{kind:"preview",ok:false,run:p.run})).json();
+      assert.equal(p.versions.length,1);
+    }
     assert.equal((await post(path + "/action", receipt)).status, 409);
   }
   assert.equal(

@@ -19,6 +19,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import type { Project, Model, Effort } from "@atoms/contracts";
+import { Clarify, Workspace, Trace, Draft, Sources } from "./workspace";
 import { Preview, example } from "./preview";
 const models = {
   "deepseek-flash": "DeepSeek V4.1 Flash",
@@ -72,7 +73,10 @@ export default function Home() {
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "nearest" });
-  }, [p]);
+  }, [p?.id, p?.history.length, p?.status]);
+  useEffect(() => {
+    if (p?.status === "idle" && tab === 3) show(0);
+  }, [p?.status, tab]);
   useEffect(() => {
     toggle(innerWidth >= 900 && !location.hash);
     const saved = localStorage.getItem("forma-model") as Model;
@@ -101,7 +105,7 @@ export default function Home() {
     const timer = setInterval(async () => {
       try {
         const state: Project = await (await request("/" + p.id)).json();
-        if (!disposed && state.status !== "running") set(state);
+        if (!disposed) set(state);
       } catch {
         if (!disposed) warn("无法获取任务状态，请刷新重试");
       }
@@ -133,6 +137,7 @@ export default function Home() {
     kind: string,
     ok?: boolean,
     issue?: string,
+    message = text,
   ) {
     try {
       const r = await request("/" + project.id + "/action", {
@@ -142,10 +147,16 @@ export default function Home() {
         effort,
         ok,
         issue,
-        text,
+        baseIndex: project.baseIndex,
+        text: message,
       });
       if (!r.headers.get("content-type")?.includes("text/event-stream")) {
-        set(await r.json());
+        const next = await r.json();
+        set(next);
+        if (next.status === "idle") {
+          select(-1);
+          show(0);
+        }
         return;
       }
       if (kind === "send") input("");
@@ -164,8 +175,20 @@ export default function Home() {
         for (const row of rows)
           if (row.startsWith("data: ")) {
             const event = JSON.parse(row.slice(6));
-            if (event.project) set(event.project);
-            else
+            if (event.run)
+              set((prev) =>
+                prev?.id === project.id ? { ...prev, run: event.run } : prev,
+              );
+            else if (event.patch)
+              set((prev) =>
+                prev?.id === project.id
+                  ? { ...prev, progress: { ...prev.progress, ...event.patch } }
+                  : prev,
+              );
+            else if (event.project) {
+              set(event.project);
+              if (event.project.question) view(false);
+            } else
               set(
                 (prev) =>
                   prev && { ...prev, steps: [...prev.steps, event.text] },
@@ -178,15 +201,30 @@ export default function Home() {
       wait(false);
     }
   }
-  async function send() {
-    if (!text.trim() || busy || p?.candidate) return;
+  async function send(message = text) {
+    if (!message.trim() || busy || p?.candidate || p?.status === "running")
+      return;
+    if (message.length > 3000) {
+      warn("本轮内容超过 3000 字，请精简补充内容");
+      return;
+    }
     wait(true);
     warn("");
-    select(-1);
-    show(0);
+    show(3);
     try {
-      const project: Project =
-        p || (await (await request("", { text })).json());
+      const current: Project =
+        p || (await (await request("", { text: message })).json());
+      const project = {
+        ...current,
+        progress: undefined,
+        fields: undefined,
+        question: undefined,
+        baseIndex: current.question
+          ? current.baseIndex
+          : ver === -1
+            ? current.versions.length - 1
+            : ver,
+      };
       location.hash = project.id;
       recent((old) => [
         project,
@@ -198,14 +236,15 @@ export default function Home() {
         ...project,
         status: "running",
         steps: [],
-        history: [...project.history, { text, role: "user" }],
+        history: [...project.history, { text: message, role: "user" }],
       });
-      await act(project, "send");
+      await act(project, "send", undefined, undefined, message);
     } catch {
       warn("无法连接服务");
       wait(false);
     }
   }
+  const running = busy || p?.status === "running";
   const box = (
     <div className="box">
       <textarea
@@ -221,7 +260,7 @@ export default function Home() {
         placeholder={
           p
             ? p.question
-              ? "补充你的需求…"
+              ? "直接回答，或在这里补充偏好…"
               : "描述下一步修改…"
             : "描述你想创建的网站或应用…"
         }
@@ -293,23 +332,24 @@ export default function Home() {
         )}
         <button
           className="go"
-          aria-label={busy ? "停止" : "发送"}
-          disabled={!busy && (!text.trim() || !!p?.candidate)}
-          onClick={() =>
-            busy && p
-              ? openProject(p.id).then(async () => {
-                  const state = await (await request("/" + p.id)).json();
-                  if (state.status === "running") act(state, "cancel");
-                })
-              : send()
-          }
+          aria-label={running ? "停止" : "发送"}
+          disabled={running ? !p?.run : !text.trim() || !!p?.candidate}
+          onClick={() => (running && p ? act(p, "cancel") : send())}
         >
-          {busy ? <Square size={15} /> : <ArrowUp />}
+          {running ? <Square size={15} /> : <ArrowUp />}
         </button>
       </footer>
     </div>
   );
   const v = p?.versions.at(ver);
+  const tracking = p && p.status !== "idle";
+  const follow = tracking && (tab === 3 || (!v && tab === 0));
+  const retry = () =>
+    send(
+      p?.history.filter((m) => m.role === "user").at(-1)?.text ||
+        p?.title ||
+        "",
+    );
   return (
     <>
       <div
@@ -424,37 +464,80 @@ export default function Home() {
             <article>
               <div className="chat">
                 <div className="messages">
-                  {p.history.map((m, i) => (
-                    <p className={m.role} key={i}>
-                      {m.text}
-                    </p>
-                  ))}
-                  {p.steps.map((s, i) => (
-                    <small key={i}>↳ {s}</small>
-                  ))}
-                  {p.status !== "idle" && (
-                    <p>
-                      {(
-                        {
-                          running: "正在构建…",
-                          waiting_preview: "正在检查预览…",
-                          waiting_input: "等待补充信息",
-                        } as Record<string, string>
-                      )[p.status] || p.status}
-                    </p>
+                  {p.history.map((m, i) =>
+                    p.question && i === p.history.length - 1 ? null : (
+                      <p className={m.role} key={i}>
+                        {m.text}
+                      </p>
+                    ),
+                  )}
+                  {p.question ? (
+                    <Clarify
+                      key={p.run}
+                      project={p}
+                      submit={send}
+                      note={text}
+                      cancel={() => act(p, "cancel")}
+                    />
+                  ) : (
+                    <>
+                      {tracking && (
+                        <div className="taskStatus" role="status">
+                          {p.candidate
+                            ? "正在检查预览…"
+                            : running
+                              ? p.steps.at(-1) || "正在理解需求…"
+                              : p.status}
+                        </div>
+                      )}
+                      <Trace steps={p.steps} />
+                      {!tracking && v && (
+                        <button
+                          className="artifact"
+                          onClick={() => {
+                            select(-1);
+                            show(0);
+                            view(true);
+                          }}
+                        >
+                          <GalleryVerticalEnd size={19} />
+                          查看作品 · 版本 {p.versions.length}
+                          <ArrowUpRight size={16} />
+                        </button>
+                      )}
+                      {tracking && !running && !p.candidate && (
+                        <button onClick={retry}>重新生成</button>
+                      )}
+                    </>
                   )}
                   <div ref={bottom} />
-                  {p.question && (
-                    <button onClick={() => act(p, "cancel")}>取消任务</button>
-                  )}
                 </div>
+                {ver !== -1 && !running && (
+                  <small className="branch">
+                    基于版本 {ver + 1} 继续修改，原版本会保留
+                  </small>
+                )}
                 {box}
               </div>
               <div className="work">
                 <nav>
+                  {tracking && (
+                    <button
+                      className={follow ? "on" : ""}
+                      onClick={() => show(3)}
+                    >
+                      进度
+                    </button>
+                  )}
                   {["预览", "代码", "来源"].map((s, i) => (
                     <button
-                      className={i === tab ? "on" : ""}
+                      className={!follow && i === tab ? "on" : ""}
+                      disabled={
+                        !v &&
+                        (i === 0 ||
+                          (i === 1 && !p.progress?.draft) ||
+                          (i === 2 && !p.progress?.results?.length))
+                      }
                       key={s}
                       onClick={() => show(i)}
                     >
@@ -464,7 +547,11 @@ export default function Home() {
                   {v && (
                     <select
                       value={ver}
-                      onChange={(e) => select(+e.target.value)}
+                      aria-label="选择作品版本"
+                      onChange={(e) => {
+                        select(+e.target.value);
+                        show(0);
+                      }}
                     >
                       {p.versions.map((_, i) => (
                         <option
@@ -485,33 +572,42 @@ export default function Home() {
                     v={p.candidate}
                   />
                 )}
-                {v ? (
-                  <>
-                    <div className="view" hidden={tab !== 0}>
-                      <Preview v={v} id={p.id} readonly={ver !== -1} />
-                    </div>
-                    {tab === 1 && <pre>{v.html}</pre>}
-                    {tab === 2 && (
-                      <div>
-                        {v.assets.length
-                          ? v.assets.map((a) => (
-                              <p key={a.id}>
-                                <a
-                                  href={a.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {a.title} ↗
-                                </a>
-                              </p>
-                            ))
-                          : "未使用外部来源"}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <center>网页生成后将在这里显示</center>
+                {follow && <Workspace p={p} retry={retry} />}
+                {v && (
+                  <div className="view" hidden={follow || tab !== 0}>
+                    <Preview v={v} id={p.id} readonly={ver !== -1} />
+                  </div>
                 )}
+                {tab === 1 &&
+                  (v ? (
+                    <>
+                      <div className="codeTools">
+                        index.html
+                        <a
+                          download={
+                            "forma-v" +
+                            (ver === -1 ? p.versions.length : ver + 1) +
+                            ".html"
+                          }
+                          href={
+                            "data:text/html;charset=utf-8," +
+                            encodeURIComponent(v.html)
+                          }
+                        >
+                          下载源码
+                        </a>
+                      </div>
+                      <pre>{v.html}</pre>
+                    </>
+                  ) : (
+                    <Draft code={p.progress?.draft || ""} />
+                  ))}
+                {tab === 2 &&
+                  ((v?.assets ?? p.progress?.results)?.length ? (
+                    <Sources assets={v?.assets ?? p.progress?.results ?? []} />
+                  ) : (
+                    <center>本版本未引用外部资料</center>
+                  ))}
               </div>
             </article>
           )}

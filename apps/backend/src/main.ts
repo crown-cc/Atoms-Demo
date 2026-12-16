@@ -16,9 +16,10 @@ import {
 import type { Request, Response } from "express";
 import { randomUUID, createHash } from "node:crypto";
 import { db } from "./db.js";
-import { build } from "./agent.js";
+import { build, GenerationFailure } from "./agent.js";
 import type { Project } from "@atoms/contracts";
 import { z } from "zod";
+const live = new Map<string, Project>();
 const active = new Map<string, AbortController>();
 const limits = new Map<string, number[]>();
 function owner(req: Request) {
@@ -70,6 +71,9 @@ class Api {
   ) {
     const key = owner(req),
       p = await read(id, key);
+    const snapshot=live.get(id);
+    if(p.status==="running"&&snapshot?.run===p.run&&snapshot?.status==="running")
+      return {...snapshot,candidate:undefined,question:undefined,fields:undefined};
     if (p.status === "running" && !active.has(p.id)) {
       p.status = "执行中断，请重试";
       await save(p, key, p.run!);
@@ -118,6 +122,8 @@ class Api {
       if (b.kind === "preview") {
         if (!p.candidate) throw new ConflictException();
         if (b.ok === true) {
+          p.steps.push("预览启动成功");
+          p.candidate.steps = p.steps;
           p.versions.push(p.candidate);
           p.history.push({ role: "assistant", text: p.candidate.summary });
           p.status = "idle";
@@ -127,6 +133,8 @@ class Api {
         p.status = "已停止";
       }
       delete p.question;
+      delete p.fields;
+      delete p.progress;
       delete p.candidate;
       p.run = randomUUID();
       await save(p, key, previous);
@@ -165,21 +173,30 @@ class Api {
       delete p.candidate;
     } else {
       delete p.repaired;
+      const index = b.baseIndex ?? p.versions.length - 1;
+      if (!Number.isInteger(index) || index < -1 || index >= p.versions.length)
+        throw new BadRequestException();
+      p.baseIndex = index === -1 ? undefined : index;
       p.history.push({ role: "user", text: text.data });
       p.steps = [];
     }
     delete p.question;
+    delete p.fields;
+    delete p.progress;
     p.status = "running";
     p.run = randomUUID();
     const ac = new AbortController();
     await save(p, key, previous);
     active.set(id, ac);
+    live.set(id, p);
     res.set({
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
+      "Cache-Control": "no-cache, no-transform",
+      "Content-Encoding":"identity",
       "X-Accel-Buffering": "no",
     });
     res.flushHeaders();
+    res.write(": "+ " ".repeat(2048)+"\n\n");
     const send = (data: object) =>
       res.write("data: " + JSON.stringify(data) + "\n\n");
     const timer = setInterval(() => res.write(": ping\n\n"), 10000);
@@ -189,6 +206,7 @@ class Api {
         p.steps.push(text);
         send({ text });
       }
+      send({ run: p.run });
       await build(
         p,
         AbortSignal.any([ac.signal, AbortSignal.timeout(210000)]),
@@ -197,6 +215,10 @@ class Api {
           send({ text });
         },
         repair,
+        (patch) => {
+          p.progress = { ...p.progress, ...patch };
+          send({ patch });
+        },
       );
       p.status = p.question ? "waiting_input" : "waiting_preview";
       if (p.question) p.history.push({ role: "assistant", text: p.question });
@@ -204,20 +226,22 @@ class Api {
       delete p.candidate;
       delete p.question;
       p.status =
-        e instanceof Error && "statusCode" in e && e.statusCode === 401
-          ? "DeepSeek 鉴权失败（401），请核对后端 DEEPSEEK_API_KEY 和 DEEPSEEK_BASE_URL"
-          : process.env.DEEPSEEK_API_KEY
-            ? "生成失败，请检查模型配置或重试"
-            : String(e);
+        e instanceof GenerationFailure
+          ? e.message
+          : e instanceof Error && "statusCode" in e && e.statusCode === 401
+            ? "DeepSeek 鉴权失败（401），请核对后端 DEEPSEEK_API_KEY 和 DEEPSEEK_BASE_URL"
+            : process.env.DEEPSEEK_API_KEY
+              ? "生成中断，未发布本次修改"
+              : String(e);
     } finally {
       clearInterval(timer);
-      active.delete(id);
+      delete p.progress;
+      try {
+        if(!ac.signal.aborted){await save(p,key,p.run);send({project:p});}
+      } finally {
+        active.delete(id);live.delete(id);res.end();
+      }
     }
-    if (!ac.signal.aborted) {
-      await save(p, key, p.run);
-      send({ project: p });
-    }
-    res.end();
   }
 }
 @Module({ controllers: [Api] })

@@ -17,7 +17,19 @@
 - `pnpm --filter @atoms/backend exec tsx --test test/agent.test.ts` 使用模拟响应。
 - 先构建并迁移专用测试库，再在 apps/backend 下设置测试 DATABASE_URL 并执行 `node test/flow.mjs`。它会启动临时模拟模型和 API，向测试库写入匿名项目。
 
-## 部署
+## 共享主机部署
+
+当前入口为 https://atoms-demo.odddh.xin 。使用 .nvmrc 对应的 Node、pnpm、Docker 和本机 SSH 凭据。deploy/.env.production 仅配置 SERVER_HOST，apps/backend/.env 只上传 DeepSeek 和博查相关变量，两个文件均不提交。服务器 /opt/atoms-demo 单独保存数据库密码及 backend.env，勿丢失或覆盖。
+
+- `pnpm server:deploy` 本机构建并通过 SSH 上传 amd64 镜像，执行迁移，启动并绑定域名。
+- `pnpm server:status` 查看四个容器。通过 `curl -fsS https://atoms-demo.odddh.xin/api/health` 检查数据库连接。
+- `pnpm server:down` 取消域名路由，移除专用入口网络、应用容器和项目网络。保留 atoms-demo_data、服务器配置、镜像和 DNS 记录。长期下线后可另行删除 DNS 记录。
+- `pnpm server:up` 使用原镜像和数据重启。域名须仍解析到本机。
+- `pnpm server:route` 恢复入口。Pinly 重新发布可能覆盖服务器 Caddyfile 或重建网关，届时重新执行此命令。
+
+仅两个网关加入 atoms-demo-edge，应用与数据库保持独立。deploy/route.sh 加锁、校验并热加载共享 Caddy 配置，仅管理带 atoms-demo 标记的区块。如果网关内外的其他配置不一致会中止。公开演示没有登录门槛，外部用户生成内容会消耗模型和检索额度。
+
+## 独立主机部署
 
 使用独立主机与已解析域名。将服务端密钥和独立的 Supabase PostgreSQL 连接写入服务器 apps/backend/.env，保持 PORT=3090。根目录执行以下命令，先替换示例域名。
 

@@ -6,7 +6,12 @@
     "dev:web": "pnpm --filter @atoms/web dev",
     "dev:backend": "pnpm --filter @atoms/backend dev",
     "build": "pnpm -r build",
-    "type-check": "pnpm -r type-check"
+    "type-check": "pnpm -r type-check",
+    "server:deploy": "bash deploy/server.sh deploy",
+    "server:status": "bash deploy/server.sh status",
+    "server:up": "bash deploy/server.sh up",
+    "server:down": "bash deploy/server.sh down",
+    "server:route": "bash deploy/server.sh route"
   },
   "devDependencies": {
     "prettier": "3",

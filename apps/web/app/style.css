@@ -430,3 +430,56 @@ strong {
   border-radius: 9px;
   font-size: 11px;
 }
+.work > .studio {
+ flex:1;
+ background:radial-gradient(#dedfdd 0.7px, transparent 0.8px) 0 0/18px 18px,#f8f9f8;
+}
+.paper {
+ margin:clamp(16px,6vh,72px) auto;
+ width:min(96%,680px);
+ background:white;
+ padding:clamp(18px,3vw,38px);
+ border:1px solid #e1e5e2;
+ border-radius:19px;
+ box-shadow:0 8px 36px #253d3210;
+ overflow-wrap:anywhere
+}
+.paper h2{font-size:clamp(19px,2vw,25px);letter-spacing:-.4px;margin:14px 0 20px;line-height:1.45}
+.eyeline,.taskStatus,.pending,.codeTools,.choices{display:flex;align-items:center;gap:8px}
+.eyeline,.taskStatus{color:#11674f;font-size:14px;font-weight:550}
+.spinner{animation:spin 1.5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brief{margin:20px 0;border-left:2px solid #a1cebd;padding-left:16px}
+.brief p{margin:3px 0;white-space:pre-wrap;max-height:8rem;overflow:auto}
+.pending{padding:12px 0;border-top:1px solid #eee}
+.pending span{background:#edf5f2;color:#24654f;border-radius:50%;width:26px;text-align:center;flex:none}
+.clarify{border:1px solid #ddd;border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 3px 10px #00000005}
+.clarify p{margin:8px 0 18px}
+.clarify fieldset{border:0;padding:0;margin:0 0 18px;min-width:0}
+.clarify legend{font-weight:600;padding:0;margin-bottom:8px}
+.choices{flex-wrap:wrap}
+.choices button,.artifact{border:1px solid #ddd;padding:8px 12px;text-align:left}
+.choices button[aria-pressed=true]{background:#ecf8f3;border-color:#458773;color:#155541}
+button.primary{color:white;background:#1a2924;border-color:#1a2924}
+.primary:hover{background:#245744}
+.clarify input{padding:9px 4px;border-bottom:1px solid #ddd;width:100%;font-size:14px;margin-top:5px}
+.clarify input::placeholder{color:#777}
+.trace{margin:10px 0 18px;color:#656864;font-size:13px}
+.trace summary{cursor:pointer;padding:5px 0}
+.trace small{margin-left:6px;padding-left:14px;border-left:1px solid #ddd}
+.branch{padding:6px 10px}
+.references a{border-bottom:1px solid #eee;text-decoration:none;gap:12px}
+.references a div{flex:1}
+.references small{padding:0}
+.draft{background:#19221f;color:#d8eee1;font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:18px}
+.paper .draft{height:216px;border-radius:12px;margin:14px 0 23px}
+.outline{margin-top:12px;display:grid;gap:6px}
+.outline div{background:#f5f7f6;padding:6px 12px;border-radius:6px}
+.codeTools{justify-content:space-between}
+.skeleton i{display:block;background:#eff2f0;height:11px;margin:12px 0;border-radius:6px}
+.skeleton i:nth-child(2){width:78%}
+.skeleton i:last-child{width:48%}
+.work nav{overflow-x:auto;flex-shrink:0}
+.work nav button{white-space:nowrap}
+@media(max-width:740px){.work nav button{padding:8px}.messages{padding:8px}.clarify{padding:13px}.work nav select{max-width:80px}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
