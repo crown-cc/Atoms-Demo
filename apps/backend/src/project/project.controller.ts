@@ -8,6 +8,7 @@ import { powerpoint } from "../presentation.js";
 import { resolveTask, presets } from "../tasks.js";
 import { standaloneHtml } from "../artifact/standalone.js";
 import { limits } from "../config/limits.js";
+import { capabilities } from "../tools/registry.js";
 import { attachment, filenameFor } from "../artifact/metadata.js";
 import { db } from "../db.js";
 import { owner, read, save } from "./project.repository.js";
@@ -18,6 +19,7 @@ export class ProjectController {
     await db.query("select 1");
     return { ok: true };
   }
+  @Get("capabilities") capabilities() { return capabilities(); }
   @Get("presets") presets() {
     return presets;
   }
