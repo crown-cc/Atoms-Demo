@@ -51,7 +51,7 @@ const instructions: Record<Task["id"], string> = {
   document:
     "输出可打印的文档，用语义化标题、段落和列表组织内容，系统会导出 DOCX。需要表格时使用静态 HTML table，直接包含表头及数据行，每行列数一致，禁止合并单元格。没有数据时先询问或标注示例。首张可独立导出的数据表由系统生成 CSV。",
   slides:
-    "按指定页数生成幻灯片，默认 5 页、16:9，每页一个静态 section data-slide 元素，含 h2 标题和可编辑文本正文。系统会生成可下载的 PPTX，请勿自行实现导出。使用 CSS aspect-ratio 匹配画幅。显示页码，提供上一页、下一页按钮与键盘方向键。",
+    "按指定页数或页数范围生成幻灯片；范围内任意页数均可，默认 5 页、16:9，每页一个静态 section data-slide 元素，含 h2 标题和可编辑文本正文。系统会生成可下载的 PPTX，请勿自行实现导出。使用 CSS aspect-ratio 匹配画幅。显示页码，提供上一页、下一页按钮与键盘方向键。",
   web: "围绕主要操作实现完整交互，覆盖空状态、成功反馈和刷新后的状态。",
   game: "根据玩法实现可玩的原创小游戏，显示规则、计分、结束反馈和重新开始按钮。兼顾触屏和键盘，暂停或重开时回收旧计时器。",
 };
@@ -77,6 +77,21 @@ export function toolsFor(
   tools.push("generateHtml");
   return tools;
 }
+// Validate explicit total counts or ranges, not references to an individual slide.
+export function slidePageRange(request: string): { min: number; max: number } | undefined {
+  const text = request.normalize("NFKC");
+  let range: { min: number; max: number } | undefined;
+  for (const match of text.matchAll(/(?<!\d)([1-9]\d*)(?:\s*(?:页\s*)?[-–—−~至到]\s*([1-9]\d*))?\s*页/g)) {
+    const prefix = text.slice(0, match.index);
+    if (/第\s*$/.test(prefix)) continue;
+    const min = Number(match[1]);
+    const max = Number(match[2] ?? match[1]);
+    if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && max >= min)
+      range = { min, max };
+  }
+  return range;
+}
+
 export function inspectArtifact(
   task: Task | undefined,
   html: string,
@@ -133,13 +148,14 @@ export function inspectArtifact(
     n.childNodes?.forEach(walk);
   }
   walk(parse(html));
-  const pages = Number(
-    [...request.matchAll(/(?:^|[^0-9])([1-9]\d?)\s*页/g)].at(-1)?.[1],
-  );
-  if (task.id === "slides" && (slides < 1 || (pages > 0 && slides !== pages)))
-    throw Error(
-      "每页需独立 data-slide 标记，当前检测到 " + slides + " 页，请核对页数",
-    );
+  if (task.id === "slides") {
+    if (slides < 1) throw Error("未检测到幻灯片，每页需独立 data-slide 标记");
+    const range = slidePageRange(request);
+    if (range && (slides < range.min || slides > range.max)) {
+      const expected = range.min === range.max ? String(range.min) : range.min + "–" + range.max;
+      throw Error("幻灯片页数不符：要求 " + expected + " 页，实际 " + slides + " 页");
+    }
+  }
   if (task.id === "slides" && extractSlides(html).length !== slides)
     throw Error("请平铺各页，不要嵌套 data-slide");
   if (["game", "slides"].includes(task.id) && !script)

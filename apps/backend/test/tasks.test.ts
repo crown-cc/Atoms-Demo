@@ -103,3 +103,18 @@ test("Markdown document preserves heading, list, table and literal fenced code",
  assert.match(md,/```\n<main>\n```/);
  assert.doesNotMatch(md,/ignoreMe/);
 });
+
+test("slide clarification page ranges accept all valid counts and reject only out-of-range totals",()=>{
+ const task=resolveTask({id:"slides"});
+ const html=(n:number)=>"<script>void 0</script>"+"<section data-slide><h2>标题</h2><p>正文</p></section>".repeat(n);
+ for(const length of ["10-12 页","10–12 页","10—12页","10～12页","10 至 12 页","10页到12页","１０－１２ 页"]){
+  const request="做一份PPT给我\n主题/用途 工作汇报/项目进展\n篇幅 标准（"+length+"）\n风格 商务简约";
+  for(const n of [10,11,12])assert.doesNotThrow(()=>inspectArtifact(task,html(n),[],[],request));
+  assert.throws(()=>inspectArtifact(task,html(9),[],[],request),/要求 10–12 页，实际 9 页/);
+  assert.throws(()=>inspectArtifact(task,html(13),[],[],request),/要求 10–12 页，实际 13 页/);
+ }
+ assert.doesNotThrow(()=>inspectArtifact(task,html(10),[],[],"做 10 页\n修改第 3 页的标题"));
+ assert.doesNotThrow(()=>inspectArtifact(task,html(8),[],[],"做 10–12 页\n改为 8 页"));
+ assert.throws(()=>inspectArtifact(task,html(10),[],[],"做 10–12 页\n改为 8 页"),/要求 8 页，实际 10 页/);
+ assert.throws(()=>inspectArtifact(task,"<script>void 0</script>",[],[],"10–12 页"),/未检测到幻灯片/);
+});

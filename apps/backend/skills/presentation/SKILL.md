@@ -7,3 +7,5 @@ description: Original Forma slide composition and native PPTX export guidance.
 
 可选导出主题：在 head 中加入 meta name="forma:theme-background"、"forma:theme-foreground"、"forma:theme-accent"，content 为六位十六进制颜色（如 #FFFFFF），与网页设计令牌保持一致。可为 section data-slide 增加 data-slide-layout="cover" 或 "two-column"；双栏需恰好两个 data-slide-column 容器，所有关键正文应在这两栏中。导出器支持封面/双栏/普通正文的原生排版及安全对比度；仍不支持任意 CSS 和图片的像素级复现。
 若双栏容器外还有正文，导出回退为普通正文版式以保留全部文字，不擅自删除内容。
+
+若用户给出页数范围（如 10–12 页），选择范围内符合内容需求的页数即可，不必取上限；明确指定总页数时严格遵守。修改某一页的指令不是新的总页数要求。
