@@ -63,7 +63,7 @@ export class ProjectController {
     const p = await read(id, owner(req));
     const v = p.versions[Number(version) - 1];
     if (!/^[1-9]\d*$/.test(version) || !v) throw new NotFoundException();
-    if(p.task?.id!=="slides")throw new NotFoundException();
+    if((v.format??(p.task?.id==="slides"?"pptx":"html"))!=="pptx")throw new NotFoundException();
     const file = await powerpoint(v.html);
     res
       .set({
@@ -95,7 +95,7 @@ export class ProjectController {
         .send(standaloneHtml(v, p.id));
       return;
     }
-    if (filename !== "document.docx" || p.task?.id !== "document")
+    if (filename !== "document.docx" || (v.format??(p.task?.id==="document"?"docx":"html")) !== "docx")
       throw new NotFoundException();
     res
       .set({

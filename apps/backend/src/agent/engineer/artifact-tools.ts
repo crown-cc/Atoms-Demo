@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import type { Project, Asset, Version } from "@atoms/contracts";
+import type { Project, Asset, Version, ArtifactFormat } from "@atoms/contracts";
 import { preparePage } from "../qa/validation.js";
 import { inspectArtifact } from "../../tasks.js";
 import { skillsFor } from "../../skills/index.js";
@@ -23,10 +23,12 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
         onInputStart() {
           step("正在编写网页");
         },
-        inputSchema: z.object({ summary: z.string(), html: z.string() }),
-        execute: async ({ html, summary }) => commit(html, summary),
+        inputSchema: z.object({ summary: z.string(), html: z.string(), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 文档用 docx，普通交互网页用 html。未要求改变格式的修改可省略。") }),
+        execute: async ({ html, summary,format }) => commit(html, summary,format),
       });
-  function commit(html:string, summary:string) {
+  function commit(html:string, summary:string, requested?:ArtifactFormat) {
+          const format=p.task?.id==="slides"?"pptx":p.task?.id==="document"?"docx":requested??base?.format??"html";
+          const task=format==="pptx"?{id:"slides" as const,name:"幻灯片"}:format==="docx"?{id:"document" as const,name:"文档表格"}:p.task;
           if (p.question || p.candidate) return "结束";
           step("校验网页");
           try {
@@ -38,13 +40,13 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
               writes >= policy.maxWrites-1,
             );
             const csv = inspectArtifact(
-              p.task,
+              task,
               page.html,
               page.assets,
               assets,
               p.history.filter(m=>m.role==="user").map(m=>m.text).join("\n"),
             );
-            p.candidate = { ...page, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
+            p.candidate = { ...page, format, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
             step("网页结构与脚本语法通过检查");
           } catch (e) {
             failure =

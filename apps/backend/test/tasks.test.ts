@@ -70,3 +70,14 @@ test("PPTX export preserves headings and body, omits controls and handles legacy
   assert.ok(!file.includes(Buffer.from("ppt/slides/slide3.xml")));
   assert.throws(() => extractSlides("<section data-slide></section>"));
 });
+
+import {exportTheme} from "../src/artifact/export-theme.js";
+import {wordDocument} from "../src/document.js";
+test("native export theme is validated and layout metadata remains optional",async()=>{
+ const html='<meta name="forma:theme-background" content="#141A25"><meta name="forma:theme-foreground" content="#FFFFFF"><meta name="forma:theme-accent" content="#F5BC60"><section data-slide data-slide-layout="two-column"><h2>主题</h2><div data-slide-column>左栏</div><div data-slide-column>右栏</div></section>';
+ assert.deepEqual(exportTheme(html),{background:"141A25",foreground:"FFFFFF",accent:"F5BC60"});
+ assert.deepEqual(extractSlides(html)[0].columns,["左栏","右栏"]);
+ assert.equal((await powerpoint(html)).readUInt32LE(0),0x04034b50);
+ assert.deepEqual(exportTheme('<meta name="forma:theme-background" content="invalid">'),exportTheme(""));
+ assert.equal((await wordDocument('<h1>报告</h1><p><strong>重点</strong><em>强调</em></p><table><tr><th>标题</th></tr><tr><td>内容</td></tr></table>')).readUInt32LE(0),0x04034b50);
+});

@@ -13,6 +13,7 @@ export function contextFor(p: Project, base?: Project["candidate"]) {
     current: base && {
       html: base.html,
       summary: base.summary,
+      format:base.format,
       assets: base.assets.map(({ id, title, image }) => ({
         id,
         title,

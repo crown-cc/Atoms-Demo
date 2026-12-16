@@ -66,12 +66,7 @@ Promise.all(loads).then(results=>{clearTimeout(imageTimer);setTimeout(()=>send(r
       "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; img-src data: " +
       imageOrigins(v);
     const prefix='<meta http-equiv="Content-Security-Policy" content="'+csp+'"><meta name="referrer" content="no-referrer"><script>'+script+"</script>";
-    // Normal artifacts contain an explicit head. Otherwise let the HTML parser create it.
-    const match=/<head(?:\s[^>]*)?>/i.exec(v.html);
-    if(match && match.index < v.html.search(/<body(?:\s|>)/i)) {
-      const at=match.index+match[0].length;
-      return v.html.slice(0,at)+prefix+v.html.slice(at);
-    }
+    // Always insert the policy before untrusted markup. Do not search for a head
+    // tag in arbitrary HTML: a tag-shaped string in a comment could bypass CSP.
     return '<!doctype html>'+prefix+v.html.replace(/^\s*<!doctype html>/i,"");
-
 }

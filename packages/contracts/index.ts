@@ -20,7 +20,9 @@ export type Activity = {
   input?: unknown; result?: unknown; summary?: string;
 };
 export type Progress = { draft?: string; summary?: string; results?: Asset[] };
+export type ArtifactFormat = "html" | "pptx" | "docx";
 export type Version = {
+  format?: ArtifactFormat;
   filename?: string;
   createdAt?: string;
   csv?: string;

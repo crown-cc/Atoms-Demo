@@ -93,8 +93,8 @@ export function ArtifactWorkspace({project,version,selectVersion,running,mode,se
      <button className="iconButton" title="预览此版本" aria-label="预览此版本" onClick={()=>openVersion(i)}><Eye size={17}/></button>
      <button className="iconButton" title="基于此版本修改" aria-label="基于此版本修改" disabled={running} onClick={()=>editVersion(i===project.versions.length-1?-1:i)}><Pencil size={17}/></button>
      <a className="iconButton" href={base+"/index.html"} download title="下载 HTML" aria-label="下载 HTML"><Download size={17}/></a>
-     {project.task?.id==="slides"&&<a className="iconButton" href={base+"/slides.pptx"} download title="下载 PPTX"><Presentation size={17}/></a>}
-     {project.task?.id==="document"&&<a className="iconButton" href={base+"/document.docx"} download title="下载 DOCX"><FileText size={17}/></a>}
+     {(v.format??(project.task?.id==="slides"?"pptx":"html"))==="pptx"&&<a className="iconButton" href={base+"/slides.pptx"} download title="下载 PPTX"><Presentation size={17}/></a>}
+     {(v.format??(project.task?.id==="document"?"docx":"html"))==="docx"&&<a className="iconButton" href={base+"/document.docx"} download title="下载 DOCX"><FileText size={17}/></a>}
      {v.csv&&<a className="iconButton" href={"data:text/csv;charset=utf-8,%EF%BB%BF"+encodeURIComponent(v.csv)} download={nameOf(v,project).replace(/\.html$/i,".csv")} title="下载 CSV"><Table2 size={17}/></a>}
     </div>;
    }).reverse()}
