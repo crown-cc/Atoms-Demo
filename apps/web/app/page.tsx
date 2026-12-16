@@ -27,7 +27,8 @@ import {
   Sources,
 } from "./workspace";
 import { ArtifactWorkspace, type WorkspaceMode } from "./artifact-workspace";
-import {artifactFormat,artifactName} from "./artifact-format";
+import {artifactName} from "./artifact-format";
+import {FormaMark} from "./brand";
 import { ActivityTimeline } from "./activity";
 import { Capabilities } from "./capabilities";
 import { Templates } from "./templates";
@@ -516,7 +517,7 @@ export default function Home() {
             <aside>
               <div className="row">
                 <a href="/" className="brand">
-                  <GalleryVerticalEnd size={22} />
+                  <FormaMark size={26} />
                   Forma
                 </a>
                 <button aria-label="收起侧栏" onClick={() => toggle(false)}>
@@ -581,7 +582,7 @@ export default function Home() {
                 <button aria-label="平台能力" onClick={()=>setCapabilityOpen(true)}><Blocks size={19}/></button>
               </>
             )}
-            <span className="projectTitle"><GalleryVerticalEnd size={17}/>{p?.title || "Forma"}</span>
+            <span className="projectTitle">{p?<GalleryVerticalEnd size={17}/>:<FormaMark size={24}/>} {p?.title || "Forma"}</span>
             {p?.task && <small className="taskBadge">{p.task.name}</small>}
             {available && compact && (
               <button
@@ -622,11 +623,11 @@ export default function Home() {
                 <div className="messages">
                   {p.history.map((m,i)=>(
                     <div key={i} className={"messageBlock "+m.role+"Block"}>
-                      {m.role==="assistant"&&<div className="agentIdentity"><Sparkles size={16}/><b>Forma</b></div>}
+                      {m.role==="assistant"&&<div className="agentIdentity"><FormaMark size={26}/><b>Forma</b></div>}
                       {!!m.activity?.length&&<ActivityTimeline events={m.activity} selected={activityId} onSelect={inspectActivity}/>}
                       {!(p.question && i===p.history.length-1)&&<p className={m.role}>{m.text}</p>}
                       {m.version && p.versions[m.version-1] && <button className="artifact versionCard" onClick={()=>openVersion(m.version===p.versions.length?-1:m.version!-1)}>
-                        <GalleryVerticalEnd size={20}/><span><b>{artifactName(p.versions[m.version-1],p)}</b><small>{artifactFormat(p.versions[m.version-1],p).toUpperCase()} · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
+                        <GalleryVerticalEnd size={20}/><span><b>{artifactName(p.versions[m.version-1],p,"html")}</b><small>HTML · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
                       </button>}
                     </div>
                   ))}
@@ -657,7 +658,7 @@ export default function Home() {
                         <button className={"artifact versionCard " + ((ver === i || (ver === -1 && i === p.versions.length - 1)) ? "selectedVersion" : "")}
                           key={i} onClick={() => openVersion(i === p.versions.length - 1 ? -1 : i)}>
                           <GalleryVerticalEnd size={22} />
-                          <span><b>{artifactName(artifact,p)} · v{i + 1}</b><small>{artifact.summary}</small></span>
+                          <span><b>{artifactName(artifact,p,"html")} · v{i + 1}</b><small>{artifact.summary}</small></span>
                           <ArrowUpRight size={16} />
                         </button>
                       ))}

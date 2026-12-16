@@ -147,14 +147,20 @@ try {
   if(saved.versions[0]?.format!=="pptx")throw Error("PPTX version not saved");
   return p.id;
  });
- await page.goto(webOrigin+"/#"+officeId);
- await page.getByRole("button",{name:"文件",exact:true}).click();
- await page.locator(".fileCard").getByText(/演示交付验收\.pptx/).waitFor();
- const officeDownload=page.waitForEvent("download");
- await page.locator(".fileCard").getByRole("link",{name:"下载 PPTX",exact:true}).click();
+ const officePage=await owner.newPage();
+ await officePage.goto(webOrigin+"/#"+officeId);
+ await officePage.getByRole("button",{name:"文件",exact:true}).click();
+ await officePage.locator(".fileCard").getByText(/演示交付验收\.html/).waitFor();
+ const officeDownload=officePage.waitForEvent("download");
+ await officePage.locator(".fileCard").getByRole("link",{name:"下载 PPTX",exact:true}).click();
  const ppt=await officeDownload;
  assert.equal(ppt.suggestedFilename(),"演示交付验收.pptx");
- await page.locator(".fileCard").getByRole("link",{name:"下载网页版 HTML",exact:true}).waitFor();
+ const htmlDownload=officePage.waitForEvent("download");
+ await officePage.locator(".fileCard").getByRole("link",{name:"下载 HTML",exact:true}).click();
+ assert.equal((await htmlDownload).suggestedFilename(),"演示交付验收.html");
+ const mark=await officePage.request.get(webOrigin+"/icon.svg");assert.equal(mark.status(),200);assert.match(await mark.text(),/<svg/);
+ await officePage.locator(".fileActions .iconButton").first().evaluate(el=>{const a=el.getBoundingClientRect(),b=el.querySelector("svg").getBoundingClientRect();if(Math.abs(a.x+a.width/2-b.x-b.width/2)>1||Math.abs(a.y+a.height/2-b.y-b.height/2)>1)throw Error("File action icon is not centered")});
+ await officePage.close();
  await guest.close();await owner.close();
  console.log("PASS browser: capabilities, real tool event UI, interactive preview, persistence, download, version isolation, public share, update and revocation");
 } finally {
