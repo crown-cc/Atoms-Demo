@@ -17,7 +17,7 @@ import {
   Square,
   ArrowUpRight,
 } from "lucide-react";
-import type { Task, Project, Model, Effort } from "@atoms/contracts";
+import type { Task, Project, Model, Effort, Activity } from "@atoms/contracts";
 import {
   responseFor,
   type Answers,
@@ -25,7 +25,8 @@ import {
   Trace,
   Sources,
 } from "./workspace";
-import { ArtifactWorkspace } from "./artifact-workspace";
+import { ArtifactWorkspace, type WorkspaceMode } from "./artifact-workspace";
+import { ActivityTimeline } from "./activity";
 import { Templates } from "./templates";
 import { Preview } from "./preview";
 const models = {
@@ -73,6 +74,11 @@ export default function Home() {
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();
   const [answers, change] = useState<Answers>({});
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("preview");
+  const [activityId, setActivityId] = useState<string>();
+  const activities = [...(p?.history.flatMap(m=>m.activity??[])??[]),...(p?.activity??[])];
+  function inspectActivity(id:string){setActivityId(id);setWorkspaceMode("activity");view(true);}
+  function openVersion(index:number){select(index);setWorkspaceMode("preview");view(true);}
 
   const selected = useRef<string | undefined>(undefined);
   const snapshots = useRef(new Map<string, Project>());
@@ -214,6 +220,8 @@ export default function Home() {
       if (loaded.model) choose(loaded.model);
       think(loaded.effort || "off");
       view(undefined);
+      setActivityId(undefined);
+      setWorkspaceMode(loaded.versions.length?"preview":"activity");
       input("");
       location.hash = id;
       if (innerWidth <= 1080) toggle(false);
@@ -259,6 +267,7 @@ export default function Home() {
           if (kind === "cancel") input("");
           if (next.status === "idle") {
             select(-1);
+            setWorkspaceMode("preview");
           }
         }
         return;
@@ -292,12 +301,18 @@ export default function Home() {
           if (event.project) {
             updateProject(event.project);
             if (isCurrent() && event.project.question) view(undefined);
+          } else if (event.activity) {
+            const activity=event.activity as Activity;
+            const items=[...(prev.activity??[])];
+            const index=items.findIndex(a=>a.id===activity.id);
+            if(index<0)items.push(activity);else items[index]=activity;
+            updateProject({...prev,activity:items});
           } else if (event.patch)
             updateProject({
               ...prev,
               progress: { ...prev.progress, ...event.patch },
             });
-          else updateProject({ ...prev, steps: [...prev.steps, event.text] });
+          else if (typeof event.text === "string") updateProject({ ...prev, steps: [...prev.steps, event.text] });
         }
       }
     } catch (e) {
@@ -350,8 +365,10 @@ export default function Home() {
         ...project,
         status: "running",
         steps: [],
+        activity: [],
         history: [...project.history, { text: message, role: "user" }],
       });
+      if(!project.versions.length){setActivityId(undefined);setWorkspaceMode("activity");}
       await act(project, "send", undefined, undefined, message);
     } catch {
       warn("无法连接服务");
@@ -528,7 +545,7 @@ export default function Home() {
                     key={item.id}
                     onClick={() => openProject(item.id)}
                   >
-                    <span>{item.title}</span>
+                    <GalleryVerticalEnd size={15} className="projectListIcon"/><span>{item.title}</span>
                     {(pending[item.id] ||
                       ["running", "waiting_preview"].includes(item.status)) && (
                       <em
@@ -562,7 +579,7 @@ export default function Home() {
                 </a>
               </>
             )}
-            <span>{p?.title || "Forma"}</span>
+            <span className="projectTitle"><GalleryVerticalEnd size={17}/>{p?.title || "Forma"}</span>
             {p?.task && <small className="taskBadge">{p.task.name}</small>}
             {available && compact && (
               <button
@@ -601,13 +618,17 @@ export default function Home() {
             <article>
               <div className="chat">
                 <div className="messages">
-                  {p.history.map((m, i) =>
-                    p.question && i === p.history.length - 1 ? null : (
-                      <p className={m.role} key={i}>
-                        {m.text}
-                      </p>
-                    ),
-                  )}
+                  {p.history.map((m,i)=>(
+                    <div key={i} className={"messageBlock "+m.role+"Block"}>
+                      {m.role==="assistant"&&<div className="agentIdentity"><Sparkles size={16}/><b>Forma</b></div>}
+                      {!!m.activity?.length&&<ActivityTimeline events={m.activity} selected={activityId} onSelect={inspectActivity}/>}
+                      {!(p.question && i===p.history.length-1)&&<p className={m.role}>{m.text}</p>}
+                      {m.version && p.versions[m.version-1] && <button className="artifact versionCard" onClick={()=>openVersion(m.version===p.versions.length?-1:m.version!-1)}>
+                        <GalleryVerticalEnd size={20}/><span><b>{p.versions[m.version-1].filename||p.title+".html"}</b><small>HTML · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
+                      </button>}
+                    </div>
+                  ))}
+                  {!!p.activity?.length&&<ActivityTimeline events={p.activity} selected={activityId} onSelect={inspectActivity}/>}
                   {p.question ? (
                     <Clarify
                       key={p.run}
@@ -629,12 +650,12 @@ export default function Home() {
                               : p.status}
                         </div>
                       )}
-                      {p.steps.length > 0 && <Trace steps={p.steps} />}
-                      {p.versions.map((artifact, i) => (
+                      {!p.activity?.length && !p.history.some(m=>m.activity?.length) && p.steps.length > 0 && <Trace steps={p.steps} />}
+                      {p.versions.map((artifact, i) => !p.history.some(m=>m.version===i+1) && (
                         <button className={"artifact versionCard " + ((ver === i || (ver === -1 && i === p.versions.length - 1)) ? "selectedVersion" : "")}
-                          key={i} onClick={() => { select(i === p.versions.length - 1 ? -1 : i); view(true); }}>
+                          key={i} onClick={() => openVersion(i === p.versions.length - 1 ? -1 : i)}>
                           <GalleryVerticalEnd size={22} />
-                          <span><b>应用 · 版本 {i + 1}</b><small>{artifact.summary}</small></span>
+                          <span><b>{artifact.filename||p.title+".html"} · v{i + 1}</b><small>{artifact.summary}</small></span>
                           <ArrowUpRight size={16} />
                         </button>
                       ))}
@@ -653,7 +674,7 @@ export default function Home() {
                 )}
                 {box}
               </div>
-              <ArtifactWorkspace key={p.id} project={p} version={ver} selectVersion={select} running={running} />
+              <ArtifactWorkspace key={p.id} project={p} version={ver} selectVersion={select} running={running} mode={workspaceMode} setMode={setWorkspaceMode} activities={activities} activityId={activityId} setActivityId={setActivityId} />
             </article>
           )}
         </div>

@@ -1,7 +1,8 @@
 import type { Project } from "@atoms/contracts";
 export function contextFor(p: Project, base?: Project["candidate"]) {
-  const history = p.history.slice(-6);
-  const initial = p.history
+  const messages = p.history.map(({role,text})=>({role,text}));
+  const history = messages.slice(-6);
+  const initial = messages
     .slice(0, -6)
     .filter((m) => m.role === "user")
     .slice(0, 3);
