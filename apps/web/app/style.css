@@ -853,3 +853,16 @@ aside .brand{font-weight:750;letter-spacing:-.8px}
 .localNote{margin-top:10px}
 @media(max-width:740px){.workspaceNav{gap:1px;padding:0 7px}.workspaceNav .workTab{font-size:12px;padding:0 6px;gap:4px}.artifactTitle span{max-width:95px}.workspaceToolbar{padding:6px}.fileCard{flex-wrap:wrap}.fileInfo{min-width:100px}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
+
+.capabilityEntry{gap:9px;width:100%;justify-content:flex-start;font-size:14px}
+.capabilityDialog{width:min(530px,calc(100vw - 32px));max-height:min(720px,calc(100dvh - 32px));overflow:auto}
+.capabilityDialog .dialogTitle h2{display:flex;align-items:center;gap:8px}
+.capabilityDialog .validitySwitch button{display:flex;align-items:center;gap:7px}
+.capabilityList{display:flex;flex-direction:column;gap:8px}
+.capabilityItem{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--forma-line);border-radius:10px;padding:12px;background:#fff}
+.capabilityIcon{display:flex;padding:9px;border-radius:8px;background:#f0f0ee;color:#646460}
+.capabilityText{flex:1;min-width:0}
+.capabilityText b{font-size:14px;display:block}
+.capabilityText small{font-size:11px;color:#797974}
+.capabilityText p{font-size:12px;line-height:1.55;color:#646460;margin:5px 0 0}
+.capabilityTag{font-size:11px;white-space:nowrap;background:#f1f1ef;color:#686862;padding:4px 7px;border-radius:5px}

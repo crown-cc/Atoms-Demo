@@ -12,6 +12,10 @@ import type { Activity } from "@atoms/contracts";
 export const live = new Map<string, Project>();
 export const active = new Map<string, AbortController>();
 const limits = new Map<string, number[]>();
+function archiveFailure(p:Project,message:string) {
+ const activity=p.activity?.map(a=>a.status==="running"?{...a,status:"failed" as const,durationMs:Math.max(0,Date.now()-Date.parse(a.startedAt)),summary:"执行中断"}:a);
+ if(activity?.length){p.history.push({role:"assistant",text:message,activity});delete p.activity;}
+}
 export async function runAction(req:Request,id:string,b:any,res:Response) {
     const policy=policyLimits();
     if (!b || typeof b !== "object") throw new BadRequestException();
@@ -48,6 +52,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
         active.get(id)?.abort();
         p.status = "已停止";
       }
+      if(p.status!=="idle")archiveFailure(p,p.status);
       delete p.question;
       delete p.fields;
       delete p.progress;
@@ -161,7 +166,8 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
             ? "DeepSeek 鉴权失败（401），请核对后端 DEEPSEEK_API_KEY 和 DEEPSEEK_BASE_URL"
             : process.env.DEEPSEEK_API_KEY
               ? "生成中断，未发布本次修改"
-              : String(e);
+              : "模型服务未配置，请检查服务端设置";
+      archiveFailure(p,p.status);
     } finally {
       clearInterval(timer);
       delete p.progress;

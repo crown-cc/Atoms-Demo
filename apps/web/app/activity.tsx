@@ -1,5 +1,5 @@
 "use client";
-import { CheckCircle2, Clock3, FileCode2, Image as ImageIcon, ListChecks, MessageCircleQuestion, Search, LoaderCircle, AlertCircle, ChevronRight, Wrench, ExternalLink } from "lucide-react";
+import { CheckCircle2, Clock3, FileCode2, Image as ImageIcon, ListChecks, MessageCircleQuestion, Search, LoaderCircle, AlertCircle, ChevronRight, Wrench, ExternalLink, BookOpen, Shapes } from "lucide-react";
 import type { Activity } from "@atoms/contracts";
 import { useEffect, useState } from "react";
 
@@ -7,11 +7,16 @@ const tools:Record<string,{title:string;icon:typeof Search}> = {
  searchWeb:{title:"联网检索",icon:Search},searchImages:{title:"搜索配图",icon:ImageIcon},
  askUser:{title:"需求澄清",icon:MessageCircleQuestion},submitPlan:{title:"制定应用方案",icon:ListChecks},
  generateHtml:{title:"生成应用文件",icon:FileCode2},patchHtml:{title:"修改应用文件",icon:FileCode2},
+ loadSkill:{title:"加载专业技能",icon:BookOpen},getIcons:{title:"获取图标",icon:Shapes},getCurrentTime:{title:"获取当前时间",icon:Clock3},
  preview:{title:"检查应用预览",icon:CheckCircle2},model:{title:"模型执行",icon:Clock3},
 };
 export function activityLabel(a:Activity){if(a.tool==="model")return a.role==="product"?"分析需求与规划":"构建与迭代应用";return tools[a.tool]?.title??a.tool;}
 function short(a:Activity) {
  const input=a.input as Record<string,unknown>|undefined;
+ const result=a.result as Record<string,unknown>|undefined;
+ if(a.tool==="loadSkill"&&Array.isArray(result?.loaded))return result.loaded.join(" · ");
+ if(a.tool==="getIcons"&&Array.isArray(result?.icons))return result.icons.length+" 个图标";
+ if(a.tool==="getCurrentTime"&&typeof result?.date==="string")return result.date+" "+String(result.time??"")+" "+String(result.timeZone??"");
  return a.summary || (typeof a.result==="string"?a.result:undefined) || (typeof input?.query==="string"?input.query:undefined) || (typeof input?.goal==="string"?input.goal:undefined) || "";
 }
 function duration(ms?:number) {

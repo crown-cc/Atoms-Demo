@@ -63,6 +63,7 @@ export class ProjectController {
     const p = await read(id, owner(req));
     const v = p.versions[Number(version) - 1];
     if (!/^[1-9]\d*$/.test(version) || !v) throw new NotFoundException();
+    if(p.task?.id!=="slides")throw new NotFoundException();
     const file = await powerpoint(v.html);
     res
       .set({

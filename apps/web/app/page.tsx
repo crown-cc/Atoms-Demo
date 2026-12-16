@@ -16,6 +16,7 @@ import {
   X,
   Square,
   ArrowUpRight,
+  Blocks,
 } from "lucide-react";
 import type { Task, Project, Model, Effort, Activity } from "@atoms/contracts";
 import {
@@ -27,6 +28,7 @@ import {
 } from "./workspace";
 import { ArtifactWorkspace, type WorkspaceMode } from "./artifact-workspace";
 import { ActivityTimeline } from "./activity";
+import { Capabilities } from "./capabilities";
 import { Templates } from "./templates";
 import { Preview } from "./preview";
 const models = {
@@ -71,6 +73,7 @@ export default function Home() {
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();
   const [answers, change] = useState<Answers>({});
+  const [capabilityOpen,setCapabilityOpen]=useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("preview");
   const [activityId, setActivityId] = useState<string>();
   const activities = [...(p?.history.flatMap(m=>m.activity??[])??[]),...(p?.activity??[])];
@@ -362,7 +365,8 @@ export default function Home() {
         activity: [],
         history: [...project.history, { text: message, role: "user" }],
       });
-      if(!project.versions.length){setActivityId(undefined);setWorkspaceMode("activity");}
+      setActivityId(undefined);
+      if(!project.versions.length)setWorkspaceMode("activity");
       await act(project, "send", undefined, undefined, message);
     } catch {
       warn("无法连接服务");
@@ -499,6 +503,7 @@ export default function Home() {
     );
   return (
     <>
+      <Capabilities open={capabilityOpen} close={()=>setCapabilityOpen(false)}/>
       <div
         className={
           "shell " + (drawer ? "expanded " : "") + (visible ? "split" : "solo")
@@ -531,6 +536,7 @@ export default function Home() {
                 />
                 <kbd>⌘K</kbd>
               </label>
+              <button className="capabilityEntry" onClick={()=>setCapabilityOpen(true)}><Blocks size={18}/>平台能力</button>
               <small>最近对话</small>
               <div className="list">
                 {matches.map((item) => (
@@ -571,6 +577,7 @@ export default function Home() {
                 <a href="/" aria-label="新建对话">
                   <SquarePen size={19} />
                 </a>
+                <button aria-label="平台能力" onClick={()=>setCapabilityOpen(true)}><Blocks size={19}/></button>
               </>
             )}
             <span className="projectTitle"><GalleryVerticalEnd size={17}/>{p?.title || "Forma"}</span>
