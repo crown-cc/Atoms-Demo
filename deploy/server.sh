@@ -34,7 +34,7 @@ for(const k of ["DEEPSEEK_API_KEY","DEEPSEEK_MODEL","DEEPSEEK_BASE_URL","SEARCH_
  if(env[k])console.log(k+"="+JSON.stringify(env[k]).replaceAll("$","$$$$"));
 }
 JS
-    "${remote[@]}" "$dc up -d --wait db && $dc run --rm --no-deps api node dist/migrate.js && $dc up -d && curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:18400/api/health && curl -fsS -o /dev/null http://127.0.0.1:18400/"
+    "${remote[@]}" "$dc up -d --wait db && $dc run --rm --no-deps api node dist/migrate.js && $dc up -d && for i in \$(seq 1 30); do curl -fsS http://127.0.0.1:18400/api/health && break; sleep 2; done && curl -fsS http://127.0.0.1:18400/api/health && curl -fsS -o /dev/null http://127.0.0.1:18400/"
     route add
     ;;
   *) echo "usage: bash deploy/server.sh deploy|route|status|up|down|tunnel"; exit 2;;
