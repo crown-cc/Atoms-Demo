@@ -5,7 +5,9 @@ cd "$(dirname "$0")/.."
 out=${1:?output directory}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-work=$(mktemp -d)
+# macOS mktemp defaults to /var/folders (/var -> /private/var symlink), which corrupts
+# `pnpm deploy --legacy` bin linking (EACCES mkdir /private/var/...). Use a $HOME temp dir.
+work=$(mktemp -d "$HOME/.atoms-build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 export COPYFILE_DISABLE=1 NEXT_TELEMETRY_DISABLED=1
 tar --exclude=node_modules --exclude=dist --exclude=.next --exclude='.env*' --exclude='*.tsbuildinfo' -cf - apps packages package.json pnpm-lock.yaml pnpm-workspace.yaml | tar -xf - -C "$work"

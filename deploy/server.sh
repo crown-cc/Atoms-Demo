@@ -14,7 +14,8 @@ case "${1:-}" in
   down) route remove; "${remote[@]}" "$dc down";;
   up) "${remote[@]}" "$dc up -d --wait"; route add;;
   deploy)
-    work=$(mktemp -d)
+    # macOS mktemp defaults to /var/folders, which breaks the release build below; use $HOME.
+    work=$(mktemp -d "$HOME/.atoms-build.XXXXXX")
     trap 'rm -rf "$work"' EXIT
     out="$work/release"
     if [[ -n "${ATOMS_RELEASE_DIR:-}" ]]; then out="$ATOMS_RELEASE_DIR"; else bash deploy/build-release.sh "$out"; fi
@@ -33,7 +34,7 @@ for(const k of ["DEEPSEEK_API_KEY","DEEPSEEK_MODEL","DEEPSEEK_BASE_URL","SEARCH_
  if(env[k])console.log(k+"="+JSON.stringify(env[k]).replaceAll("$","$$$$"));
 }
 JS
-    "${remote[@]}" "$dc up -d --wait db && $dc run --rm --no-deps api node dist/migrate.js && $dc up -d && curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:18400/api/health && curl -fsS -o /dev/null http://127.0.0.1:18400/"
+    "${remote[@]}" "$dc up -d --wait db && $dc run --rm --no-deps api node dist/migrate.js && $dc up -d && curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:18400/api/health && curl -fsS -o /dev/null http://127.0.0.1:18400/"
     route add
     ;;
   *) echo "usage: bash deploy/server.sh deploy|route|status|up|down|tunnel"; exit 2;;
