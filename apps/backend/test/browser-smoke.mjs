@@ -19,7 +19,7 @@ const root=process.cwd();
 const webOrigin="http://127.0.0.1:4000";
 let calls=0;
 function artifact(version) {
- return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><nav><a href="#details">查看详情</a></nav><h1>计数工具 '+version+'</h1><output id="count">0</output><button id="increment">增加</button><div style="height:1200px"></div><section id="details"><h2>详情</h2><a href="#top">返回顶部</a></section><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#increment").onclick=()=>{count++;render();window.appState.save({count})}})()</script></body></html>';
+ return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><nav><a href="#details">查看详情</a></nav><h1>计数工具 '+version+'</h1><output id="count">0</output><button id="increment">增加</button><div style="height:1200px"></div><section id="details"><h2>详情</h2><a href="#top">返回顶部</a></section><div style="height:900px"></div><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#increment").onclick=()=>{count++;render();window.appState.save({count})}})()</script></body></html>';
 }
 const mock=createServer(async(req,res)=>{
  for await(const _ of req){}
@@ -69,7 +69,7 @@ try {
  await preview.getByRole("heading",{name:"计数工具 1"}).waitFor();
  await preview.getByRole("link",{name:"查看详情"}).click();
  await preview.locator("#details").waitFor({state:"visible"});
- await preview.locator("#details").evaluate(el=>{if(el.ownerDocument.defaultView.scrollY<500)throw Error("Preview fragment did not scroll")});
+ await preview.locator("#details").evaluate(el=>{if(el.ownerDocument.defaultView.scrollY<500||el.getBoundingClientRect().top>100)throw Error("Preview fragment did not scroll")});
  await preview.getByRole("link",{name:"返回顶部"}).click();
  await preview.getByRole("button",{name:"增加"}).click();
  await preview.locator("#count").filter({hasText:"1"}).waitFor();
@@ -108,7 +108,7 @@ try {
  await publicFrame.getByRole("heading",{name:"计数工具 1"}).waitFor();
  await publicFrame.locator("#count").filter({hasText:"0"}).waitFor();
  await publicFrame.getByRole("link",{name:"查看详情"}).click();
- await publicFrame.locator("#details").evaluate(el=>{if(el.ownerDocument.defaultView.scrollY<500)throw Error("Public fragment did not scroll")});
+ await publicFrame.locator("#details").evaluate(el=>{if(el.ownerDocument.defaultView.scrollY<500||el.getBoundingClientRect().top>100)throw Error("Public fragment did not scroll")});
  assert.equal(visitor.url(),url);
  await publicFrame.getByRole("link",{name:"返回顶部"}).click();
  await publicFrame.getByRole("button",{name:"增加"}).click();

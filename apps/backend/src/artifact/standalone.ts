@@ -13,7 +13,9 @@ export function standaloneHtml(v: Version, id: string) {
   const head=root.childNodes.find(n=>"tagName" in n&&n.tagName==="head");
   if(!head||!("tagName" in head))throw Error("HTML 缺少 head");
   const script=parseFragment(runtime).childNodes[0];
-  if(head.childNodes.length)defaultTreeAdapter.insertBefore(head,script,head.childNodes[0]);
+  // Keep an explicit charset as the first child, before the bridge.
+  const firstScript=head.childNodes.find(n=>"tagName" in n&&n.tagName==="script");
+  if(firstScript)defaultTreeAdapter.insertBefore(head,script,firstScript);
   else defaultTreeAdapter.appendChild(head,script);
   return serialize(doc);
 }
