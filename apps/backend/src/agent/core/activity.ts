@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import type { Activity } from "@atoms/contracts";
 
 export type ActivitySink = (event: Activity) => void;
-type Chunk = {type:string;id?:string;toolCallId?:string;toolName?:string;input?:unknown;output?:unknown;error?:unknown};
+type Chunk = {type:string;id?:string;toolCallId?:string;toolName?:string;input?:unknown;output?:unknown;error?:unknown;finishReason?:unknown;usage?:unknown};
 
 // Trace public business data only. Never forward raw prompts, HTML, reasoning,
 // model errors or arbitrary tool payloads to the browser.
@@ -10,7 +10,7 @@ function safeText(value:unknown, length=500) { return typeof value==="string" ? 
 function data(value:unknown):Record<string,unknown> { return value && typeof value==="object" ? value as Record<string,unknown> : {}; }
 function publicInput(tool:string,value:unknown) {
  const v=data(value);
- if(tool==="searchWeb"||tool==="searchImages") return {query:safeText(v.query,160)};
+ if(tool==="searchWeb"||tool==="searchImages") return {query:safeText(v.query,160),...(Array.isArray(v.additionalQueries)?{additionalQueries:v.additionalQueries.slice(0,20).map(q=>safeText(q,160))}:{})};
  if(tool==="loadSkill"||tool==="getIcons")return {names:Array.isArray(v.names)?v.names.slice(0,12).map(n=>safeText(n,80)):[]};
  if(tool==="getCurrentTime")return {timeZone:safeText(v.timeZone,80)??"UTC"};
  if(tool==="askUser") return {question:safeText(v.question),fields:Array.isArray(v.fields)?v.fields.slice(0,3):[]};
@@ -31,7 +31,18 @@ export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=
  const prefix=runId+":"+role+":";
  const calls=new Map<string,Activity>();
  function emit(a:Activity){calls.set(a.id,a);sink?.({...a});}
+ let round=0, roundKey:string|undefined;
  function consume(part:Chunk) {
+  if(part.type==="start-step") {
+    roundKey=prefix+"step:"+(++round);
+    emit({id:roundKey,role,tool:"modelStep",status:"running",startedAt:new Date(now()).toISOString(),input:{round}});
+    return;
+  }
+  if(part.type==="finish-step"&&roundKey){
+    const a=calls.get(roundKey);const usage=data(part.usage);
+    if(a)emit({...a,status:part.finishReason==="length"||part.finishReason==="error"?"failed":"completed",durationMs:Math.max(0,now()-Date.parse(a.startedAt)),result:{finishReason:safeText(part.finishReason,80),inputTokens:typeof usage.inputTokens==="number"?usage.inputTokens:undefined,outputTokens:typeof usage.outputTokens==="number"?usage.outputTokens:undefined},summary:"模型回合 "+round});
+    roundKey=undefined;return;
+  }
   const id=part.toolCallId??part.id;
   if(!id || !part.toolName && !calls.has(prefix+id))return;
   const key=prefix+id;

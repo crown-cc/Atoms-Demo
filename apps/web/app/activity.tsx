@@ -8,10 +8,11 @@ const tools:Record<string,{title:string;icon:typeof Search}> = {
  askUser:{title:"需求澄清",icon:MessageCircleQuestion},submitPlan:{title:"制定应用方案",icon:ListChecks},
  generateHtml:{title:"生成应用文件",icon:FileCode2},patchHtml:{title:"修改应用文件",icon:FileCode2},
  loadSkill:{title:"加载专业技能",icon:BookOpen},getIcons:{title:"获取图标",icon:Shapes},getCurrentTime:{title:"获取当前时间",icon:Clock3},
- preview:{title:"检查应用预览",icon:CheckCircle2},model:{title:"模型执行",icon:Clock3},
+ preview:{title:"检查应用预览",icon:CheckCircle2},model:{title:"模型执行",icon:Clock3},modelStep:{title:"模型回合",icon:Clock3},
 };
 export function activityLabel(a:Activity){if(a.tool==="model")return a.role==="product"?"分析需求与规划":"构建与迭代应用";return tools[a.tool]?.title??a.tool;}
 function short(a:Activity) {
+ if(a.tool==="modelStep"){const round=(a.input as {round?:number}|undefined)?.round;return "第 "+(round??"—")+" 轮"+(a.durationMs===undefined?" · 执行中":" · "+duration(a.durationMs));}
  const input=a.input as Record<string,unknown>|undefined;
  const result=a.result as Record<string,unknown>|undefined;
  if(a.tool==="loadSkill"&&Array.isArray(result?.loaded))return result.loaded.join(" · ");

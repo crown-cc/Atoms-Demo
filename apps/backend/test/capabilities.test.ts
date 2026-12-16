@@ -16,7 +16,7 @@ test("catalog exposes distinct skills and tools; registry follows runtime policy
  assert.deepEqual(r.activeTools(100),["generateHtml"]);
  const base:Version={html:"<!doctype html><html></html>",summary:"",assets:[]};
  const repair=createEngineerTools(project,base,[],new AbortController().signal,()=>{},undefined,true);
- assert.deepEqual(repair.activeTools(0),["generateHtml"]);
+ assert.deepEqual(repair.activeTools(0),["generateHtml","patchHtml"]);
 });
 test("trusted skills load on demand without changing baseline checks",()=>{
  assert.match(loadSkill("frontend-design"),/视觉方向/);

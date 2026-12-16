@@ -83,7 +83,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       (process.env.DEEPSEEK_MODEL === "deepseek-v4-pro"
         ? "deepseek-v4-pro"
         : "deepseek-flash");
-    p.effort = options.data.effort ?? p.effort ?? "off";
+    p.effort = options.data.effort ?? p.effort ?? "high";
     const ip = req.ip || key,
       now = Date.now(),
       recent = (limits.get(ip) || []).filter((t) => now - t < 60000);

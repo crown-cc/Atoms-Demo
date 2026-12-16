@@ -1,11 +1,7 @@
 import type { Asset } from "@atoms/contracts";
 import { parse, serialize } from "parse5";
 import { parse as js } from "acorn";
-import { limits } from "../../config/limits.js";
 export function checkEnvelope(html:string) {
-  const bytes=Buffer.byteLength(html);
-  const max=limits().artifactBytes;
-  if(bytes>max)throw Error("HTML 超出大小限制：实际 "+(bytes/1024).toFixed(1)+" KiB，上限 "+(max/1024).toFixed(0)+" KiB；精简重复样式和数据，保留核心功能");
   if(!/^<!doctype html>/i.test(html.trim()))throw Error("HTML 缺少 <!doctype html> 声明");
   if(!/<\/html>$/i.test(html.trim()))throw Error("HTML 缺少结束标签 </html>，可能输出被截断；请生成精简但完整的页面");
 }

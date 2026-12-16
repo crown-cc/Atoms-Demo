@@ -24,7 +24,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
         onInputStart() {
           step("正在编写网页");
         },
-        inputSchema: z.object({ summary: z.string().describe("简短交付摘要，优先控制在 200 字内"), html: z.string().describe("完整单文件 HTML，避免无关功能和重复代码"), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 文档用 docx，普通交互网页用 html。未要求改变格式的修改可省略。") }),
+        inputSchema: z.object({ summary: z.string().describe("简洁准确的交付摘要"), html: z.string().describe("完整单文件 HTML，避免无关功能和重复代码"), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 文档用 docx，普通交互网页用 html。未要求改变格式的修改可省略。") }),
         execute: async ({ html, summary,format }) => commit(html, summary,format),
       });
   function commit(html:string, summary:string, requested?:ArtifactFormat) {
@@ -59,7 +59,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
                 : e instanceof Error
                   ? e.message
                   : "网页格式异常";
-            failedDraft=/<\/html>\s*$/i.test(html)&&Buffer.byteLength(html)<=policy.artifactBytes*2?{html,format}:undefined;
+            failedDraft=/<\/html>\s*$/i.test(html)?{html,format}:undefined;
             step("校验未通过 · " + failure.slice(0, 160));
             if (++writes < policy.maxWrites) step("正在修复 " + writes + "/" + (policy.maxWrites-1));
             return "请保留原有内容并修正：" + failure+(failedDraft?"。优先调用 patchHtml 对刚才失败的草稿进行精准修复，勿重复输出全文。":"。重新生成精简且完整的 HTML。");
