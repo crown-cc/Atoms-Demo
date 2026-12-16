@@ -48,7 +48,7 @@ export async function build(p:Project, signal:AbortSignal, step:(s:string)=>void
       generateHtml:engineer.generateHtml, patchHtml:engineer.patchHtml
     },
     prepareStep:({stepNumber})=>{
-      const active=toolsFor(p.task,{limit:repair || research.searches>=policy.maxSearches||engineer.writes>0||stepNumber>=Math.max(0,policy.maxSteps-policy.maxWrites),ask:!repair&&!!(base||p.history.filter(m=>m.role==="assistant").length<2),searched:research.searched,existing:!!base});
+      const active=toolsFor(p.task,{limit:!!repair || research.searches>=policy.maxSearches||engineer.writes>0||stepNumber>=Math.max(0,policy.maxSteps-policy.maxWrites),ask:!repair&&!!(base||p.history.filter(m=>m.role==="assistant").length<2),searched:research.searched,existing:!!base});
       const activeTools: Array<(typeof active)[number] | "patchHtml">=[...active];
       if(base && !repair && engineer.writes===0 && active.includes("generateHtml")) activeTools.push("patchHtml");
       return {activeTools};
