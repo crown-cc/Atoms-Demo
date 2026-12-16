@@ -81,3 +81,8 @@ test("native export theme is validated and layout metadata remains optional",asy
  assert.deepEqual(exportTheme('<meta name="forma:theme-background" content="invalid">'),exportTheme(""));
  assert.equal((await wordDocument('<h1>报告</h1><p><strong>重点</strong><em>强调</em></p><table><tr><th>标题</th></tr><tr><td>内容</td></tr></table>')).readUInt32LE(0),0x04034b50);
 });
+
+test("partial two-column markup falls back without dropping text",()=>{
+ const slide=extractSlides('<section data-slide data-slide-layout="two-column"><h2>结论</h2><p>必读摘要</p><div data-slide-column>A</div><div data-slide-column>B</div></section>')[0];
+ assert.equal(slide.layout,undefined);assert.ok(slide.lines.includes("必读摘要"));
+});

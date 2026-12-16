@@ -59,7 +59,7 @@ function inline(n:Node,style:{bold?:boolean;italics?:boolean}={}):TextRun[]{
  }
  return children(n).flatMap(c=>inline(c,style));
 }
-function rows(node: Node, accent:string): TableRow[] {
+function rows(node: Node): TableRow[] {
   if ("tagName" in node && node.tagName === "tr") {
     const cells = children(node).flatMap((cell) =>
       "tagName" in cell && ["th", "td"].includes(cell.tagName)
@@ -68,18 +68,18 @@ function rows(node: Node, accent:string): TableRow[] {
     );
     return cells.length ? [new TableRow({ children: cells,tableHeader:children(node).some(c=>"tagName" in c&&c.tagName==="th") })] : [];
   }
-  return children(node).flatMap(c=>rows(c,accent));
+  return children(node).flatMap(rows);
 }
 
-function blocks(node: Node,accent:string): Block[] {
+function blocks(node: Node): Block[] {
   if ("value" in node)
     return node.value.trim() ? [new Paragraph(node.value.trim())] : [];
-  if (!("tagName" in node)) return children(node).flatMap(c=>blocks(c,accent));
+  if (!("tagName" in node)) return children(node).flatMap(blocks);
   const tag = node.tagName;
   if (ignored.has(tag) || node.attrs.some((a) => a.name === "hidden"))
     return [];
   if (tag === "table") {
-    const tableRows = rows(node,accent);
+    const tableRows = rows(node);
     return tableRows.length
       ? [
           new Table({
@@ -101,7 +101,7 @@ function blocks(node: Node,accent:string): Block[] {
         ]
       : [];
   }
-  return children(node).flatMap(c=>blocks(c,accent));
+  return children(node).flatMap(blocks);
 }
 
 export function wordDocument(html: string) {
@@ -114,6 +114,6 @@ export function wordDocument(html: string) {
       heading1:{run:{color:accent,size:36,bold:true},paragraph:{spacing:{before:280,after:180},keepNext:true}},
       heading2:{run:{color:accent,size:28,bold:true},paragraph:{spacing:{before:220,after:140},keepNext:true}},
     }},
-    sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1080,bottom:1080,left:1080,right:1080}}},children:blocks(parse(html),accent)}]
+    sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1080,bottom:1080,left:1080,right:1080}}},children:blocks(parse(html))}]
   }));
 }

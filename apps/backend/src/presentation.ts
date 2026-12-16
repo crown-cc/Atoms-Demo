@@ -35,7 +35,8 @@ function textOf(n: Node, omit?: Node): string {
     ? "\n" + body + "\n"
     : body;
 }
-export function extractSlides(html: string) {
+type SlideContent={title:string;lines:string[];layout?:"cover"|"two-column";columns?:string[]};
+export function extractSlides(html: string):SlideContent[] {
   const root = parse(html);
   let nodes = elements(root, (n) => attr(n, "data-slide") !== undefined);
   if (!nodes.length)
@@ -58,8 +59,11 @@ export function extractSlides(html: string) {
         "第 " + (i + 1) + " 页缺少可导出的文字，请使用静态标题和正文",
       );
     const layout=attr(node,"data-slide-layout");
-    const columns=elements(node,n=>attr(n,"data-slide-column")!==undefined);
-    return {title,lines,...(layout==="cover"?{layout:"cover" as const}:layout==="two-column"&&columns.length===2?{layout:"two-column" as const,columns:columns.map(c=>textOf(c).trim())}:{})};
+    const columns=elements(node,n=>attr(n,"data-slide-column")!==undefined).map(c=>textOf(c,heading).trim());
+    const normalize=(value:string)=>value.replace(/\s+/g," ").trim();
+    // Do not lose text that sits outside the explicit column containers.
+    const complete=columns.length===2&&normalize(columns.join(" "))===normalize(lines.join(" "));
+    return {title,lines,...(layout==="cover"?{layout:"cover" as const}:layout==="two-column"&&complete?{layout:"two-column" as const,columns}:{})};
   });
 }
 export async function powerpoint(html: string) {

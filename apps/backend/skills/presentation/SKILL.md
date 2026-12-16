@@ -6,3 +6,4 @@ description: Original Forma slide composition and native PPTX export guidance.
 目前 PPTX 导出器从 HTML 提取标题和正文，以内置版式生成可编辑文字，不保留任意 CSS、图片或网页动画。重要图表和图片的核心结论同时用文字表达。不要承诺 PPTX 与预览像素一致或宣称未经执行的测试通过。
 
 可选导出主题：在 head 中加入 meta name="forma:theme-background"、"forma:theme-foreground"、"forma:theme-accent"，content 为六位十六进制颜色（如 #FFFFFF），与网页设计令牌保持一致。可为 section data-slide 增加 data-slide-layout="cover" 或 "two-column"；双栏需恰好两个 data-slide-column 容器，所有关键正文应在这两栏中。导出器支持封面/双栏/普通正文的原生排版及安全对比度；仍不支持任意 CSS 和图片的像素级复现。
+若双栏容器外还有正文，导出回退为普通正文版式以保留全部文字，不擅自删除内容。

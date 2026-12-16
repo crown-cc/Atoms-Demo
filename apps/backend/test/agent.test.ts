@@ -272,3 +272,17 @@ test("context keeps original preferences and selected artifact, excludes trace a
   assert.equal(ctx.current?.html, "selected");
   assert.doesNotMatch(JSON.stringify(ctx), /private logs|irrelevant/);
 });
+
+test("generation can select Office output without a preset and retain it during edits",async t=>{
+ process.env.DEEPSEEK_API_KEY="fixture";
+ const html='<!doctype html><html><body><h1>报告</h1><p>正文</p></body></html>';
+ let n=0;
+ t.mock.method(globalThis,"fetch",async()=>Response.json({id:"format",created:1,model:"deepseek-flash",choices:[{index:0,finish_reason:"tool_calls",message:{role:"assistant",content:null,tool_calls:[{id:"f"+n,type:"function",function:{name:"generateHtml",arguments:JSON.stringify({html,summary:"完成",...(n++===0?{format:"docx"}:{})})}}]}}],usage:{prompt_tokens:10,completion_tokens:10,total_tokens:20}}));
+ const p:Project={id:"format",title:"报告",history:[{role:"user",text:"生成 Word 报告"}],versions:[],steps:[],status:"running"};
+ await build(p,AbortSignal.timeout(5000),()=>{});
+ assert.equal(p.candidate?.format,"docx");
+ p.versions.push(p.candidate!);delete p.candidate;
+ p.history.push({role:"user",text:"修改排版"});
+ await build(p,AbortSignal.timeout(5000),()=>{});
+ assert.equal(p.candidate?.format,"docx");
+});
