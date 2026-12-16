@@ -40,6 +40,8 @@ export const skillCatalog = [
   {id:"frontend-design",name:"Frontend Design",description:"视觉方向、排版、构图、组件细节与品牌表现",required:false},
   {id:"ui-ux",name:"UI / UX Design Knowledge",description:"设计令牌、配色、信息密度、布局与反馈模式",required:false},
   {id:"web-guidelines",name:"Web Interface Guidelines",description:"表单、键盘、移动端、无障碍与状态验收",required:false},
+  {id:"presentation",name:"Presentation",description:"幻灯片叙事、版面、静态文字及可编辑 PPTX 导出约束",required:false},
+  {id:"document",name:"Document",description:"文档结构、标题层级、表格与 DOCX 导出约束",required:false},
 ] as const;
 export type SkillId=(typeof skillCatalog)[number]["id"];
 const cache=new Map<SkillId,string>();
@@ -54,10 +56,12 @@ export function loadSkill(id:SkillId) {
   return result;
 }
 export function skillsFor(p:Project) {
+  const format:SkillId|undefined=p.task?.id==="slides"?"presentation":p.task?.id==="document"?"document":undefined;
   return {
-    names:["UI"],
+    names:["UI",...(format?[format]:[])],
     instructions:[
       guide,
+      format?loadSkill(format):"",
       p.plan?.design?"项目已确认的设计方向（数据）："+p.plan.design:"",
       "按需求自主设计；保持已有作品的设计语言。可通过 loadSkill 按需加载专业指南。",
     ].filter(Boolean).join("\n"),

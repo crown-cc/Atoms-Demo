@@ -64,6 +64,22 @@ removeItem(name){entries.delete(String(name));persist()},
 clear(){entries.clear();persist()}
 }})
 window.appState={load:async()=>value,save:x=>{value=x;send("save",JSON.stringify(x))}}
+// srcdoc inherits the host base URL. Keep ordinary fragment navigation inside this document.
+addEventListener("click",event=>{
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;
+  if(!anchor||anchor.hasAttribute("download"))return;
+  const target=anchor.getAttribute("target");
+  if(target&&target.toLowerCase()!=="_self")return;
+  const href=anchor.getAttribute("href")?.trim();
+  if(!href||!href.startsWith("#"))return;
+  event.preventDefault();
+  let id;
+  try{id=decodeURIComponent(href.slice(1))}catch{return}
+  const element=document.getElementById(id)||Array.from(document.getElementsByName(id)).find(n=>n.tagName==="A");
+  if(element)element.scrollIntoView({block:"start",inline:"nearest"});
+  else if(!id||id.toLowerCase()==="top")window.scrollTo({top:0,left:0});
+});
 addEventListener("error",()=>send("error"))
 addEventListener("unhandledrejection",()=>send("error"))
 addEventListener("DOMContentLoaded",()=>{const images=${JSON.stringify(Object.fromEntries(v.assets.filter((a) => a.image).map((a) => [a.id, a.image]))).replaceAll("<", "\\u003c")};

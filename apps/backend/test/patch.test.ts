@@ -13,3 +13,11 @@ test("HTML export includes standalone runtime and image references",()=>{
  assert.match(html,/window.appState/);
  assert.match(html,/forma-export:fixture/);
 });
+
+test("export bridge is in head before application scripts and preserves anchors",()=>{
+ const html=standaloneHtml({html:'<!doctype html><html lang="zh"><head><title>Demo</title><script>window.appState.load()</script></head><body><a href="#details">Go</a><section id="details">Details</section></body></html>',summary:"",assets:[]},"fixture");
+ assert.match(html,/<html lang="zh"><head><script>/);
+ assert.ok(html.indexOf("forma-export:fixture")<html.indexOf("window.appState.load()"));
+ assert.match(html,/href="#details"/);
+ assert.match(html,/id="details"/);
+});

@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {createServer} from "node:http";
 import {once} from "node:events";
-import {cp,mkdir} from "node:fs/promises";
+import {cp,mkdir,mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {pathToFileURL} from "node:url";
 import {createRequire} from "node:module";
 import {resolve} from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
@@ -17,7 +19,7 @@ const root=process.cwd();
 const webOrigin="http://127.0.0.1:4000";
 let calls=0;
 function artifact(version) {
- return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><h1>计数工具 '+version+'</h1><output id="count">0</output><button id="increment">增加</button><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#increment").onclick=()=>{count++;render();window.appState.save({count})}})()</script></body></html>';
+ return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><nav><a href="#details">查看详情</a></nav><h1>计数工具 '+version+'</h1><output id="count">0</output><button id="increment">增加</button><div style="height:1200px"></div><section id="details"><h2>详情</h2><a href="#top">返回顶部</a></section><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#increment").onclick=()=>{count++;render();window.appState.save({count})}})()</script></body></html>';
 }
 const mock=createServer(async(req,res)=>{
  for await(const _ of req){}
@@ -65,6 +67,10 @@ try {
  await page.locator(".activityRow").filter({hasText:"加载专业技能"}).waitFor();
  const preview=page.frameLocator(".previewCanvas iframe");
  await preview.getByRole("heading",{name:"计数工具 1"}).waitFor();
+ await preview.getByRole("link",{name:"查看详情"}).click();
+ await preview.locator("#details").waitFor({state:"visible"});
+ await preview.locator("#details").evaluate(el=>{if(el.ownerDocument.defaultView.scrollY<500)throw Error("Preview fragment did not scroll")});
+ await preview.getByRole("link",{name:"返回顶部"}).click();
  await preview.getByRole("button",{name:"增加"}).click();
  await preview.locator("#count").filter({hasText:"1"}).waitFor();
  await page.getByRole("button",{name:"刷新预览"}).click();
@@ -78,6 +84,15 @@ try {
  await page.getByRole("link",{name:"下载 HTML",exact:true}).click();
  const download=await downloadEvent;
  assert.equal(download.suggestedFilename(),"计数工具.html");
+ const temp=await mkdtemp(resolve(tmpdir(),"forma-export-"));
+ try {
+  const exported=resolve(temp,"artifact.html");await download.saveAs(exported);
+  const file=await owner.newPage();await file.goto(pathToFileURL(exported).href);
+  await file.getByRole("link",{name:"查看详情"}).click();
+  await file.waitForFunction(()=>location.hash==="#details"&&scrollY>500);
+  await file.getByRole("link",{name:"返回顶部"}).click();await file.waitForFunction(()=>scrollY===0);
+  await file.close();
+ }finally{await rm(temp,{recursive:true,force:true});}
  await page.getByRole("button",{name:"发布分享",exact:true}).click();
  await page.getByRole("button",{name:"7 天",exact:true}).click();
  await page.getByRole("button",{name:"生成并复制分享链接",exact:true}).click();
@@ -92,6 +107,10 @@ try {
  const publicFrame=visitor.frameLocator('iframe[title="作品预览"]');
  await publicFrame.getByRole("heading",{name:"计数工具 1"}).waitFor();
  await publicFrame.locator("#count").filter({hasText:"0"}).waitFor();
+ await publicFrame.getByRole("link",{name:"查看详情"}).click();
+ await publicFrame.locator("#details").evaluate(el=>{if(el.ownerDocument.defaultView.scrollY<500)throw Error("Public fragment did not scroll")});
+ assert.equal(visitor.url(),url);
+ await publicFrame.getByRole("link",{name:"返回顶部"}).click();
  await publicFrame.getByRole("button",{name:"增加"}).click();
  await visitor.reload();
  await publicFrame.locator("#count").filter({hasText:"1"}).waitFor();

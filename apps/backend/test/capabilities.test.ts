@@ -37,3 +37,13 @@ test("capability trace hides full instructions and SVG source",()=>{
  assert.deepEqual(events.at(-1)?.result,{loaded:["frontend-design"]});
  assert.doesNotMatch(JSON.stringify(events),/PRIVATE/);
 });
+
+test("explicit document and slide tasks load only their format-specific baseline",()=>{
+ const slide=skillsFor({...project,task:{id:"slides",name:"幻灯片"}});
+ assert.ok(slide.names.includes("presentation"));
+ assert.match(slide.instructions,/静态 section data-slide/);
+ const document=skillsFor({...project,task:{id:"document",name:"文档表格"}});
+ assert.ok(document.names.includes("document"));
+ assert.match(document.instructions,/DOCX 导出器/);
+ assert.deepEqual(skillsFor(project).names,["UI"]);
+});

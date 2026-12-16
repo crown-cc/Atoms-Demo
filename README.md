@@ -89,3 +89,8 @@ The public demo has configurable single-process generation quotas (`MAX_ACTIVE_R
 - `src/skills/index.ts` 管理本地可信 Markdown。UI 基础规范始终生效，其余 Frontend Design、UI/UX Design Knowledge、Web Interface Guidelines 由 Agent 按需通过 loadSkill 加载。三个指南为本项目原创精简规则，不声称完整集成第三方 Skill；原有 UI UX Pro Max 配色资料保留原授权。
 - getCurrentTime 返回真实时区时间；getIcons 返回本地原创通用 SVG，零网络与额外运行依赖。可选能力占用现有 Agent 步数预算，不增加独立规划模型。
 - 无用户上传技能、脚本运行、云端工程构建或额外数据库表。详见 [验收指南](docs/acceptance.md)。
+
+### Navigation and export formats
+Preview and public sharing use the same sandbox runtime. Fragment-only links scroll within the artifact rather than resolving against the host route; application event handlers retain priority. Standalone HTML preserves native fragment behavior and inserts its storage bridge inside the parsed document head. The UI baseline documents sticky navigation and anchor requirements. Chromium smoke coverage includes preview, public share and downloaded-file anchors.
+
+Presentation and Document are built-in, original format-specific guides automatically included for explicit slide/document categories. PPTX currently extracts editable slide titles/body text into a native fixed layout; DOCX converts semantic headings, paragraphs and tables. Neither is a faithful HTML-to-Office visual renderer. PDF download is not implemented; browser print is a possible next step, not an advertised export capability.
