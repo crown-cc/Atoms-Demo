@@ -22,7 +22,7 @@ function publicResult(tool:string,value:unknown) {
  });
  return safeText(value,800);
 }
-export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=>Date.now(),runId=randomUUID()) {
+export function activityTracker(role:Activity["role"],sink?:ActivitySink,now=()=>Date.now(),runId:string=randomUUID()) {
  const prefix=runId+":"+role+":";
  const calls=new Map<string,Activity>();
  function emit(a:Activity){calls.set(a.id,a);sink?.({...a});}
