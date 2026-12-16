@@ -139,11 +139,7 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
           results.push(...list);
           update?.({ results: results.slice() });
           step("找到 " + list.length + " 条结果");
-          return list.map(({ image, id, title, summary }) => ({
-            id,
-            title,
-            summary,
-          }));
+          return list.map(({ image, id, title, summary, url }) => ({id,title,summary,url,image}));
         } catch {
           step("博查不可用，未核实资料");
           return "检索失败，不得虚构来源或图片";

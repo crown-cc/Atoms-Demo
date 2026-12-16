@@ -34,7 +34,9 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
           p.steps.push("预览启动成功");
           p.candidate.steps = p.steps;
           p.versions.push(p.candidate);
-          p.history.push({ role: "assistant", text: p.candidate.summary });
+          p.candidate.createdAt ??= new Date().toISOString();
+          p.history.push({ role: "assistant", text: p.candidate.summary, activity:p.activity?.slice(), version:p.versions.length });
+          delete p.activity;
           p.status = "idle";
         } else p.status = "自动修复后预览仍异常，本次修改未发布";
       } else {
@@ -88,6 +90,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
       p.baseIndex = index === -1 ? undefined : index;
       p.history.push({ role: "user", text: text.data });
       p.steps = [];
+      p.activity = [];
     }
     delete p.question;
     delete p.fields;
@@ -131,9 +134,15 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
           p.progress = { ...p.progress, ...patch };
           send({ patch });
         },
+        activity=>{
+          const events=p.activity??=[];
+          const index=events.findIndex(a=>a.id===activity.id);
+          if(index<0) events.push(activity);else events[index]=activity;
+          send({activity});
+        },
       );
       p.status = p.question ? "waiting_input" : "waiting_preview";
-      if (p.question) p.history.push({ role: "assistant", text: p.question });
+      if (p.question) { p.history.push({ role: "assistant", text: p.question, activity:p.activity?.slice() }); delete p.activity; }
     } catch (e) {
       delete p.candidate;
       delete p.question;

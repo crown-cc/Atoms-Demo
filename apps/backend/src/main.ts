@@ -4,6 +4,8 @@ import type { Request, Response } from "express";
 import { db } from "./db.js";
 import { AppModule } from "./app.module.js";
 await db.initialize();
+// Local development must not silently run against an outdated schema.
+if (process.env.DB_AUTO_MIGRATE === "true" || (process.env.DB_AUTO_MIGRATE !== "false" && process.env.NODE_ENV !== "production" && process.argv[1]?.endsWith(".ts"))) await db.runMigrations();
 const app = await NestFactory.create(AppModule);
 app.use((req: Request, res: Response, next: () => void) => {
   if (

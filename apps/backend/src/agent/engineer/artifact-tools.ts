@@ -4,6 +4,7 @@ import type { Project, Asset, Version } from "@atoms/contracts";
 import { preparePage } from "../qa/validation.js";
 import { inspectArtifact } from "../../tasks.js";
 import { skillsFor } from "../../skills/index.js";
+import { artifactFilename } from "../../artifact/metadata.js";
 
 export function applyExactPatch(html:string, edits:{before:string;after:string}[]) {
   for(const {before,after} of edits) {
@@ -41,7 +42,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
               assets,
               base ? "" : p.history.find((m) => m.role === "user")?.text,
             );
-            p.candidate = { ...page, csv, summary, parent: p.baseIndex };
+            p.candidate = { ...page, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
             step("网页结构与脚本语法通过检查");
           } catch (e) {
             failure =

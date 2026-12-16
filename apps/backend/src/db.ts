@@ -16,9 +16,13 @@ class CreatePublications1788000000001 {
   }
   async down(q: QueryRunner) { await q.query("DROP TABLE atoms_publications"); }
 }
+class PublicationExpiry1788000000002 {
+  async up(q:QueryRunner){await q.query("ALTER TABLE atoms_publications ADD COLUMN expires_at timestamptz");}
+  async down(q:QueryRunner){await q.query("ALTER TABLE atoms_publications DROP COLUMN expires_at");}
+}
 export const db = new DataSource({
   type: "postgres",
   url: process.env.DATABASE_URL,
-  migrations: [CreateProjects1788000000000, CreatePublications1788000000001],
+  migrations: [CreateProjects1788000000000, CreatePublications1788000000001, PublicationExpiry1788000000002],
   synchronize: false,
 });

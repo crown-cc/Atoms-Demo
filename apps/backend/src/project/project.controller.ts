@@ -7,6 +7,7 @@ import { wordDocument } from "../document.js";
 import { powerpoint } from "../presentation.js";
 import { resolveTask, presets } from "../tasks.js";
 import { standaloneHtml } from "../artifact/standalone.js";
+import { attachment, filenameFor } from "../artifact/metadata.js";
 import { db } from "../db.js";
 import { owner, read, save } from "./project.repository.js";
 import { runAction, live, active } from "../run/run.service.js";
@@ -65,7 +66,7 @@ export class ProjectController {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "Content-Disposition":
-          'attachment; filename="Forma-v' + version + '.pptx"',
+          attachment(filenameFor(v,p.title,"pptx")),
       })
       .send(file);
   }
@@ -85,7 +86,7 @@ export class ProjectController {
         .set({
           "Content-Type": "application/octet-stream",
           "Content-Disposition":
-            'attachment; filename="Forma-v' + version + '.html"',
+            attachment(filenameFor(v,p.title,"html")),
         })
         .send(standaloneHtml(v, p.id));
       return;
@@ -97,7 +98,7 @@ export class ProjectController {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "Content-Disposition":
-          'attachment; filename="Forma-v' + version + '.docx"',
+          attachment(filenameFor(v,p.title,"docx")),
       })
       .send(await wordDocument(v.html));
   }
