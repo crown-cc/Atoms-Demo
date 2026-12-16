@@ -73,3 +73,5 @@ Forma stays a single-file HTML/CSS/JS builder, not a cloud IDE. The desktop work
 Backend entrypoint now bootstraps AppModule; project access, run lifecycle, publication, and the artifact builder are separate modules. The agent orchestrator routes complex initial tasks through a distinct Product Agent (structured plan or clarification), then an Engineer tool loop with research tools, design skills, deterministic QA validation, and bounded repair. Simple edits skip planning and can use exact-match patches. QA is currently static and startup validation, not a claim of full automated functional browser tests. No virtual project filesystem, terminal or arbitrary dependency installation is introduced.
 
 Use `pnpm test` for backend regression cases. `test/flow.mjs` additionally checks public snapshot access, ownership, updating the stable URL, and revocation. Publication must be migrated and deployed before links work online.
+
+The public demo has configurable single-process generation quotas (`MAX_ACTIVE_RUNS`, `MAX_DAILY_RUNS`, `MAX_SESSION_DAILY_RUNS`). They count attempted runs, including repair, and reset on restart; they are not exact model billing limits.

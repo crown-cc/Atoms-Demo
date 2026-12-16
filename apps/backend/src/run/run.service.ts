@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Project } from "@atoms/contracts";
 import { build, GenerationFailure } from "../agent.js";
 import { owner, read, save } from "../project/project.repository.js";
+import { reserveRun } from "./budget.js";
 
 export const live = new Map<string, Project>();
 export const active = new Map<string, AbortController>();
@@ -94,6 +95,8 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
     p.status = "running";
     p.run = randomUUID();
     const ac = new AbortController();
+    const budget = reserveRun(key,active.size);
+    if (budget) return res.status(429).send(budget);
     await save(p, key, previous);
     active.set(id, ac);
     live.set(id, p);

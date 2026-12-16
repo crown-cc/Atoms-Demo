@@ -7,8 +7,7 @@ import { contextFor } from "../context/context.js";
 
 export function needsPlanning(p:Project, hasBase:boolean, repair:boolean) {
   if (repair || hasBase || p.plan) return false;
-  return !!p.task && (["research","slides","document"].includes(p.task.id) ||
-    (p.history.at(-1)?.text.length ?? 0) > 150);
+  return (!!p.task && ["research","slides","document"].includes(p.task.id)) || (p.history.at(-1)?.text.length ?? 0) > 150;
 }
 export async function planProduct(p:Project, signal:AbortSignal) {
   const agent=new ToolLoopAgent({
