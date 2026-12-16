@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Controller, Post, Get, Header, Body, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
 import type { Request } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -36,6 +36,7 @@ export class PublicationController {
     return {ok:true};
   }
   @Get("publications/:slug")
+  @Header("Cache-Control", "no-store")
   async get(@Param("slug") slug: string) {
     if (!z.uuid().safeParse(slug).success) throw new NotFoundException();
     const [row] = await db.query("SELECT version,artifact FROM atoms_publications WHERE slug=$1", [slug]);

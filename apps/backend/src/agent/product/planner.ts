@@ -20,7 +20,11 @@ export async function planProduct(p:Project, signal:AbortSignal) {
         execute:async plan=>{p.plan=plan;return "计划已保存"}
       })
     },
-    prepareStep:()=>({activeTools:p.history.filter(m=>m.role==="assistant").length<2?["askUser","submitPlan"]:["submitPlan"]}),
+    prepareStep: () => {
+      const activeTools: Array<"askUser" | "submitPlan"> = ["submitPlan"];
+      if (p.history.filter(m => m.role === "assistant").length < 2) activeTools.unshift("askUser");
+      return { activeTools };
+    },
     toolChoice:"required",
     stopWhen:isStepCount(1),
   });
