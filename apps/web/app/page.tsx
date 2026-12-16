@@ -68,7 +68,7 @@ export default function Home() {
     [compact, narrow] = useState(false);
   const searchField = useRef<HTMLInputElement>(null);
   const [model, choose] = useState<Model>("deepseek-flash"),
-    [effort, think] = useState<Effort>("high"),
+    [effort, think] = useState<Effort>("off"),
     [filter, search] = useState(""),
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();

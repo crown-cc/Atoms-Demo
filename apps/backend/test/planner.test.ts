@@ -6,6 +6,8 @@ import type {Project} from "@atoms/contracts";
 function project():Project{return {id:"test",title:"旅行攻略",task:{id:"research",name:"深度调研"},history:[{role:"user",text:"日本旅行攻略"}],versions:[],steps:[],status:"running"}}
 test("complex initial tasks plan while edits and repairs skip planning",()=>{
  const p=project();
+ assert.equal(needsPlanning(p,false,false),false);
+ p.task={id:"slides",name:"幻灯片"};
  assert.equal(needsPlanning(p,false,false),true);
  assert.equal(needsPlanning(p,true,false),false);
  assert.equal(needsPlanning(p,false,true),false);

@@ -17,7 +17,7 @@ function short(a:Activity) {
  if(a.tool==="loadSkill"&&Array.isArray(result?.loaded))return result.loaded.join(" · ");
  if(a.tool==="getIcons"&&Array.isArray(result?.icons))return result.icons.length+" 个图标";
  if(a.tool==="getCurrentTime"&&typeof result?.date==="string")return result.date+" "+String(result.time??"")+" "+String(result.timeZone??"");
- return a.summary || (typeof a.result==="string"?a.result:undefined) || (typeof input?.query==="string"?input.query:undefined) || (typeof input?.goal==="string"?input.goal:undefined) || "";
+ return (a.status==="failed"&&typeof a.result==="string"?a.result:undefined) || a.summary || (typeof a.result==="string"?a.result:undefined) || (typeof input?.query==="string"?input.query:undefined) || (typeof input?.goal==="string"?input.goal:undefined) || "";
 }
 function duration(ms?:number) {
  if(ms===undefined)return "执行中";

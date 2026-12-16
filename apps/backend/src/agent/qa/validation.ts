@@ -2,6 +2,13 @@ import type { Asset } from "@atoms/contracts";
 import { parse, serialize } from "parse5";
 import { parse as js } from "acorn";
 import { limits } from "../../config/limits.js";
+export function checkEnvelope(html:string) {
+  const bytes=Buffer.byteLength(html);
+  const max=limits().artifactBytes;
+  if(bytes>max)throw Error("HTML 超出大小限制：实际 "+(bytes/1024).toFixed(1)+" KiB，上限 "+(max/1024).toFixed(0)+" KiB；精简重复样式和数据，保留核心功能");
+  if(!/^<!doctype html>/i.test(html.trim()))throw Error("HTML 缺少 <!doctype html> 声明");
+  if(!/<\/html>$/i.test(html.trim()))throw Error("HTML 缺少结束标签 </html>，可能输出被截断；请生成精简但完整的页面");
+}
 export function preparePage(
   html: string,
   assets: Asset[],
@@ -10,6 +17,9 @@ export function preparePage(
   fallback = false,
 ) {
   html = html.trim().replace(/^```(?:html)?\s*([\s\S]*?)\s*```$/i, "$1");
+  // Recover a harmless omitted doctype only when the document has both wrappers.
+  if(/^<html(?:\s|>)/i.test(html)&&/<\/html>$/i.test(html))html="<!doctype html>"+html;
+  checkEnvelope(html);
   const doc = parse(html);
   let changed = false;
   const used = new Set<string>();
@@ -80,12 +90,6 @@ export function preparePage(
     }
     node.childNodes?.forEach(walk);
   }
-  if (
-    Buffer.byteLength(html) > limits().artifactBytes ||
-    !/^<!doctype html>/i.test(html) ||
-    !/<\/html>$/i.test(html)
-  )
-    validate(html);
   walk(doc);
   if (changed) {
     html = serialize(doc);
@@ -96,12 +100,7 @@ export function preparePage(
 }
 
 export function validate(html: string, inspect?: (node: any) => void) {
-  if (
-    !/^<!doctype html>/i.test(html.trim()) ||
-    !/<\/html>$/i.test(html.trim()) ||
-    Buffer.byteLength(html) > limits().artifactBytes
-  )
-    throw Error("文档不完整或超过 "+Math.round(limits().artifactBytes/1024)+" KB");
+  checkEnvelope(html);
   function walk(n: any) {
     if (
       ["iframe", "base", "object", "embed"].includes(n.tagName) ||

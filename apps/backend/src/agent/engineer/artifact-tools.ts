@@ -17,13 +17,14 @@ export function applyExactPatch(html:string, edits:{before:string;after:string}[
 }
 export function createArtifactTools(p:Project, base:Version|undefined, assets:Asset[], step:(s:string)=>void) {
   let failure="", writes=0;
+  let failedDraft: {html:string;format:ArtifactFormat}|undefined;
   const policy=limits();
   const skills=skillsFor(p);
   const generateHtml=tool({
         onInputStart() {
           step("正在编写网页");
         },
-        inputSchema: z.object({ summary: z.string(), html: z.string(), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 文档用 docx，普通交互网页用 html。未要求改变格式的修改可省略。") }),
+        inputSchema: z.object({ summary: z.string().describe("简短交付摘要，优先控制在 200 字内"), html: z.string().describe("完整单文件 HTML，避免无关功能和重复代码"), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 文档用 docx，普通交互网页用 html。未要求改变格式的修改可省略。") }),
         execute: async ({ html, summary,format }) => commit(html, summary,format),
       });
   function commit(html:string, summary:string, requested?:ArtifactFormat) {
@@ -47,7 +48,8 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
               p.history.filter(m=>m.role==="user").map(m=>m.text).join("\n"),
             );
             p.candidate = { ...page, format, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
-            step("网页结构与脚本语法通过检查");
+            failedDraft=undefined;
+            step("网页结构与脚本语法通过检查 · "+(Buffer.byteLength(page.html)/1024).toFixed(1)+" KiB");
           } catch (e) {
             failure =
               e instanceof SyntaxError
@@ -57,20 +59,22 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
                 : e instanceof Error
                   ? e.message
                   : "网页格式异常";
-            step("校验未通过 · " + failure.slice(0, 100));
+            failedDraft=/<\/html>\s*$/i.test(html)&&Buffer.byteLength(html)<=policy.artifactBytes*2?{html,format}:undefined;
+            step("校验未通过 · " + failure.slice(0, 160));
             if (++writes < policy.maxWrites) step("正在修复 " + writes + "/" + (policy.maxWrites-1));
-            return "请保留原有内容并修正后重新生成：" + failure;
+            return "请保留原有内容并修正：" + failure+(failedDraft?"。优先调用 patchHtml 对刚才失败的草稿进行精准修复，勿重复输出全文。":"。重新生成精简且完整的 HTML。");
           }
           return "等待预览";
   }
   const patchHtml=tool({
-    description:"局部修改当前版本；before 必须在当前源码中唯一存在。失败后可使用 generateHtml。",
+    description:"局部修改最近一次校验失败的完整草稿（优先）或当前版本；before 必须在对应源码中唯一存在。",
     inputSchema:z.object({summary:z.string(),edits:z.array(z.object({before:z.string().min(1),after:z.string()})).min(1).max(8)}),
     execute:async ({summary,edits})=>{
-      if(!base || p.question || p.candidate) return "没有可修改的基准版本";
-      try{return commit(applyExactPatch(base.html,edits),summary)}
+      const source=failedDraft??base;
+      if(!source || p.question || p.candidate) return "没有可修改的基准版本";
+      try{return commit(applyExactPatch(source.html,edits),summary,source.format)}
       catch(e){failure=e instanceof Error?e.message:"补丁失败";writes++;return failure}
     }
   });
-  return {generateHtml,patchHtml,get failure(){return failure},get writes(){return writes}};
+  return {generateHtml,patchHtml,get failure(){return failure},get writes(){return writes},get canPatchDraft(){return !!failedDraft}};
 }

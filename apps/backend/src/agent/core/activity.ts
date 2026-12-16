@@ -15,7 +15,7 @@ function publicInput(tool:string,value:unknown) {
  if(tool==="getCurrentTime")return {timeZone:safeText(v.timeZone,80)??"UTC"};
  if(tool==="askUser") return {question:safeText(v.question),fields:Array.isArray(v.fields)?v.fields.slice(0,3):[]};
  if(tool==="submitPlan") return {goal:safeText(v.goal),features:v.features,design:safeText(v.design),acceptance:v.acceptance};
- if(tool==="generateHtml"||tool==="patchHtml") return {summary:safeText(v.summary),...(Array.isArray(v.edits)?{edits:v.edits.length}:{})};
+ if(tool==="generateHtml"||tool==="patchHtml") return {summary:safeText(v.summary),...(Array.isArray(v.edits)?{edits:v.edits.length}:{}),...(typeof v.html==="string"?{htmlBytes:Buffer.byteLength(v.html)}:{})};
  return undefined;
 }
 function publicResult(tool:string,value:unknown) {
