@@ -23,6 +23,18 @@ export class PublicationController {
     );
     return row;
   }
+  @Get("projects/:id/publication")
+  async current(@Req() req: Request, @Param("id") id: string) {
+    await read(id, owner(req));
+    const [row] = await db.query("SELECT slug,version FROM atoms_publications WHERE project_id=$1", [id]);
+    return row ?? null;
+  }
+  @Post("projects/:id/unpublish")
+  async unpublish(@Req() req: Request, @Param("id") id: string) {
+    await read(id, owner(req));
+    await db.query("DELETE FROM atoms_publications WHERE project_id=$1", [id]);
+    return {ok:true};
+  }
   @Get("publications/:slug")
   async get(@Param("slug") slug: string) {
     if (!z.uuid().safeParse(slug).success) throw new NotFoundException();

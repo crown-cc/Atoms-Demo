@@ -10,9 +10,11 @@ export const live = new Map<string, Project>();
 export const active = new Map<string, AbortController>();
 const limits = new Map<string, number[]>();
 export async function runAction(req:Request,id:string,b:any,res:Response) {
+    if (!b || typeof b !== "object") throw new BadRequestException();
     const key = owner(req),
       p = await read(id, key);
     if (p.run !== b.run) throw new ConflictException();
+    if (b.kind === "preview" && (p.status !== "waiting_preview" || typeof b.ok !== "boolean")) throw new ConflictException();
     const previous = p.run!;
     const repair =
       b.kind === "preview" && b.ok === false && p.candidate && !p.repaired
@@ -103,16 +105,17 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
     });
     res.flushHeaders();
     res.write(": " + " ".repeat(2048) + "\n\n");
-    const send = (data: object) =>
-      res.write("data: " + JSON.stringify(data) + "\n\n");
-    const timer = setInterval(() => res.write(": ping\n\n"), 10000);
+    const send = (data: object) => {
+      if (!res.destroyed && !res.writableEnded) res.write("data: " + JSON.stringify({runId:p.run,...data}) + "\n\n");
+    };
+    const timer = setInterval(() => { if (!res.destroyed && !res.writableEnded) res.write(": ping\n\n"); }, 10000);
     try {
+      send({ run: p.run });
       if (repair) {
         const text = "预览未通过，自动修复 1/1";
         p.steps.push(text);
         send({ text });
       }
-      send({ run: p.run });
       await build(
         p,
         AbortSignal.any([ac.signal, AbortSignal.timeout(210000)]),

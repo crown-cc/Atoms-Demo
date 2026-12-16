@@ -7,6 +7,7 @@
     "dev:backend": "pnpm --filter @atoms/backend dev",
     "build": "pnpm -r build",
     "type-check": "pnpm -r type-check",
+    "test": "pnpm --filter @atoms/backend exec tsx --test test/*.test.ts",
     "server:deploy": "bash deploy/server.sh deploy",
     "server:status": "bash deploy/server.sh status",
     "server:up": "bash deploy/server.sh up",

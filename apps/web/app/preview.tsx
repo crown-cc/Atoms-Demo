@@ -50,10 +50,11 @@ export function Preview({
     }
     window.addEventListener("message", receive);
     const timer = setTimeout(() => finish(false), 10000);
+    const stored = (name:string,fallback:string) => { try { const value=localStorage.getItem(name); if(value===null)return fallback; JSON.parse(value);return value; } catch { return fallback; } };
     const script = `(()=>{
-let value=JSON.parse(decodeURIComponent("${encodeURIComponent(localStorage.getItem(key) || "null")}"))
+let value=JSON.parse(decodeURIComponent("${encodeURIComponent(stored(key,"null"))}"))
 const send=(type,value)=>parent.postMessage({nonce:"${nonce}",type,value},"*")
-const entries=new Map(JSON.parse(decodeURIComponent("${encodeURIComponent(localStorage.getItem(key + ":storage") || "[]")}")))
+const entries=new Map(JSON.parse(decodeURIComponent("${encodeURIComponent(stored(key+":storage","[]"))}")))
 function persist(){send("storage",JSON.stringify(Array.from(entries)))}
 Object.defineProperty(window,"localStorage",{value:{
 get length(){return entries.size},key:i=>Array.from(entries.keys())[i]??null,

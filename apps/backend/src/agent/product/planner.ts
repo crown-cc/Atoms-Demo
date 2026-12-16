@@ -21,6 +21,7 @@ export async function planProduct(p:Project, signal:AbortSignal) {
         execute:async plan=>{p.plan=plan;return "计划已保存"}
       })
     },
+    prepareStep:()=>({activeTools:p.history.filter(m=>m.role==="assistant").length<2?["askUser","submitPlan"]:["submitPlan"]}),
     toolChoice:"required",
     stopWhen:isStepCount(1),
   });

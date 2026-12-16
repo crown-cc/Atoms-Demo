@@ -66,8 +66,23 @@ try {
       .length,
     2,
   );
+  // Published snapshot is accessible without the owner's cookie and contains no history.
+  const published=await post(path+"/publication",{version:1});
+  assert.equal(published.status,201);
+  const first=await published.json();
+  const shareUrl="http://127.0.0.1:13901/api/publications/"+first.slug;
+  const publicVersion=await (await fetch(shareUrl)).json();
+  assert.equal(publicVersion.version,1);
+  assert.ok(publicVersion.artifact.html);
+  assert.equal(publicVersion.artifact.history,undefined);
+  assert.equal((await fetch(url+path+"/publication",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({version:2})})).status,404);
+  const updated=await (await post(path+"/publication",{version:2})).json();
+  assert.equal(updated.slug,first.slug);
+  assert.equal((await (await fetch(shareUrl)).json()).version,2);
+  await post(path+"/unpublish",{});
+  assert.equal((await fetch(shareUrl)).status,404);
   console.log(
-    "PASS isolation, SSE, preview, failed edit, stale receipt, reload",
+    "PASS isolation, SSE, preview, failed edit, stale receipt, reload, publication",
   );
 } finally {
   api.kill();

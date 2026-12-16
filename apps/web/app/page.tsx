@@ -258,7 +258,6 @@ export default function Home() {
         if (isCurrent()) {
           if (kind === "cancel") input("");
           if (next.status === "idle") {
-            if (kind === "preview" && ok && compact && panel === undefined) view(true);
             select(-1);
           }
         }
@@ -270,6 +269,7 @@ export default function Home() {
         updateProject({ ...project, candidate: undefined, status: "running" });
       const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
+      let streamRun: string | undefined;
       while (true) {
         const part = await reader.read();
         if (part.done) break;
@@ -281,11 +281,18 @@ export default function Home() {
           const event = JSON.parse(row.slice(6));
           const prev = snapshots.current.get(project.id) ?? project;
           if (prev.status === "已停止") continue;
+          if (event.run) {
+            if (streamRun && streamRun !== event.run) continue;
+            streamRun = event.run;
+            if (prev.run !== project.run && prev.run !== streamRun) continue;
+            updateProject({ ...prev, run: streamRun });
+            continue;
+          }
+          if (!streamRun || prev.run !== streamRun || (event.runId && event.runId !== streamRun)) continue;
           if (event.project) {
             updateProject(event.project);
             if (isCurrent() && event.project.question) view(undefined);
-          } else if (event.run) updateProject({ ...prev, run: event.run });
-          else if (event.patch)
+          } else if (event.patch)
             updateProject({
               ...prev,
               progress: { ...prev.progress, ...event.patch },
