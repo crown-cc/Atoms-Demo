@@ -1,0 +1,125 @@
+// Runs only against a disposable database and a local model fixture.
+// This tests the real application UI and sandbox, not the quality of model-generated designs.
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {createServer} from "node:http";
+import {once} from "node:events";
+import {cp,mkdir} from "node:fs/promises";
+import {createRequire} from "node:module";
+import {resolve} from "node:path";
+import {setTimeout as sleep} from "node:timers/promises";
+
+if(!process.env.DATABASE_URL || !/test/i.test(new URL(process.env.DATABASE_URL).pathname))
+ throw Error("Use an isolated test database");
+const require=createRequire(resolve(process.env.FORMA_PLAYWRIGHT_DIR||".","package.json"));
+const {chromium}=require("playwright");
+const root=process.cwd();
+const webOrigin="http://127.0.0.1:4000";
+let calls=0;
+function artifact(version) {
+ return '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>计数工具</title><style>body{font:16px system-ui;margin:24px}button{padding:12px}output{display:block;font-size:24px}</style></head><body><h1>计数工具 '+version+'</h1><output id="count">0</output><button id="increment">增加</button><script>(async()=>{let count=(await window.appState.load())?.count||0;const render=()=>document.querySelector("#count").textContent=String(count);render();document.querySelector("#increment").onclick=()=>{count++;render();window.appState.save({count})}})()</script></body></html>';
+}
+const mock=createServer(async(req,res)=>{
+ for await(const _ of req){}
+ const call=++calls;
+ const tool=call===1?"loadSkill":call===2?"getIcons":"generateHtml";
+ const args=call===1?{names:["frontend-design"]}:call===2?{names:["plus"]}:{html:artifact(call===3?1:2),summary:"计数工具已生成"};
+ res.setHeader("Content-Type","text/event-stream");
+ const event=(delta,finish_reason=null)=>res.write("data: "+JSON.stringify({id:"browser-"+call,model:"deepseek-flash",created:1,choices:[{index:0,delta,finish_reason}]})+"\n\n");
+ event({role:"assistant",tool_calls:[{index:0,id:"tool-"+call,type:"function",function:{name:tool,arguments:JSON.stringify(args)}}]});
+ event({},"tool_calls");res.end("data: [DONE]\n\n");
+});
+mock.listen(0,"127.0.0.1");await once(mock,"listening");
+const children=[];
+function start(cwd,args,env) {
+ const p=spawn(process.execPath,args,{cwd,env:{...process.env,...env},stdio:["ignore","inherit","inherit"]});
+ children.push(p);return p;
+}
+async function ready(url) {
+ for(let i=0;i<120;i++){try{if((await fetch(url)).ok)return}catch{}await sleep(250)}
+ throw Error("Service did not start: "+url);
+}
+let browser;
+try {
+ const standalone=resolve(root,"apps/web/.next/standalone/apps/web");
+ await mkdir(resolve(standalone,".next"),{recursive:true});
+ await cp(resolve(root,"apps/web/.next/static"),resolve(standalone,".next/static"),{recursive:true});
+ start(resolve(root,"apps/backend"),["dist/main.js"],{PORT:"3090",NODE_ENV:"test",DEEPSEEK_API_KEY:"fixture",DEEPSEEK_BASE_URL:"http://127.0.0.1:"+mock.address().port,AGENT_MAX_STEPS:"8",AGENT_MAX_WRITE_ATTEMPTS:"3"});
+ await ready("http://127.0.0.1:3090/api/health");
+ start(standalone,["server.js"],{HOSTNAME:"127.0.0.1",PORT:"4000",NODE_ENV:"production"});
+ await ready(webOrigin);
+ browser=await chromium.launch({headless:true});
+ const owner=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+ const page=await owner.newPage();
+ page.setDefaultTimeout(25000);
+ await page.goto(webOrigin);
+ await page.getByRole("button",{name:"平台能力",exact:true}).first().click();
+ await page.getByText("Frontend Design",{exact:true}).waitFor();
+ await page.getByRole("button",{name:/Tools/}).click();
+ await page.getByText("SVG 图标",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"关闭能力"}).click();
+ const input=page.locator("textarea");
+ await input.fill("创建可持久化计数工具");
+ await input.press("Enter");
+ await page.locator(".artifactWorkspace").waitFor({state:"visible"});
+ await page.locator(".activityRow").filter({hasText:"加载专业技能"}).waitFor();
+ const preview=page.frameLocator(".previewCanvas iframe");
+ await preview.getByRole("heading",{name:"计数工具 1"}).waitFor();
+ await preview.getByRole("button",{name:"增加"}).click();
+ await preview.locator("#count").filter({hasText:"1"}).waitFor();
+ await page.getByRole("button",{name:"刷新预览"}).click();
+ await preview.locator("#count").filter({hasText:"1"}).waitFor();
+ await page.getByRole("button",{name:"执行详情",exact:true}).click();
+ await page.locator(".activityRow").filter({hasText:"加载专业技能"}).click();
+ await page.locator(".activityDetail").getByText("加载专业技能",{exact:true}).waitFor();
+ assert.match(await page.locator(".activityDetail").innerText(),/frontend-design/);
+ await page.getByRole("button",{name:"预览",exact:true}).click();
+ const downloadEvent=page.waitForEvent("download");
+ await page.getByRole("link",{name:"下载 HTML",exact:true}).click();
+ const download=await downloadEvent;
+ assert.equal(download.suggestedFilename(),"计数工具.html");
+ await page.getByRole("button",{name:"发布分享",exact:true}).click();
+ await page.getByRole("button",{name:"7 天",exact:true}).click();
+ await page.getByRole("button",{name:"生成并复制分享链接",exact:true}).click();
+ const linkField=page.getByRole("textbox",{name:"公开链接"});
+ await linkField.waitFor();
+ const url=await linkField.inputValue();
+ assert.match(url,/\/s\//);
+ await page.getByRole("button",{name:"关闭分享"}).click();
+ const guest=await browser.newContext();
+ const visitor=await guest.newPage();
+ await visitor.goto(url);
+ const publicFrame=visitor.frameLocator('iframe[title="作品预览"]');
+ await publicFrame.getByRole("heading",{name:"计数工具 1"}).waitFor();
+ await publicFrame.locator("#count").filter({hasText:"0"}).waitFor();
+ await publicFrame.getByRole("button",{name:"增加"}).click();
+ await visitor.reload();
+ await publicFrame.locator("#count").filter({hasText:"1"}).waitFor();
+ await input.fill("修改标题，保留已有数据");
+ await input.press("Enter");
+ await preview.getByRole("heading",{name:"计数工具 2"}).waitFor();
+ await preview.locator("#count").filter({hasText:"1"}).waitFor();
+ await visitor.reload();
+ await publicFrame.getByRole("heading",{name:"计数工具 1"}).waitFor();
+ await page.reload();
+ await preview.getByRole("heading",{name:"计数工具 2"}).waitFor();
+ await page.getByRole("button",{name:"分享",exact:true}).click();
+ await page.getByRole("button",{name:"更新并复制分享链接",exact:true}).click();
+ await page.getByText("已发布版本 v2",{exact:true}).waitFor();
+ assert.equal(await linkField.inputValue(),url);
+ await visitor.reload();
+ await publicFrame.getByRole("heading",{name:"计数工具 2"}).waitFor();
+ await page.getByRole("button",{name:"取消发布",exact:true}).click();
+ await linkField.waitFor({state:"hidden"});
+ await visitor.reload();
+ await visitor.getByText("应用不存在或暂时不可访问").waitFor();
+ await page.getByRole("button",{name:"关闭分享"}).click();
+ await page.getByRole("button",{name:"文件",exact:true}).click();
+ assert.equal(await page.locator(".fileCard").count(),2);
+ await guest.close();await owner.close();
+ console.log("PASS browser: capabilities, real tool event UI, interactive preview, persistence, download, version isolation, public share, update and revocation");
+} finally {
+ await browser?.close();
+ for(const child of children)child.kill();
+ mock.close();
+}

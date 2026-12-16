@@ -38,3 +38,11 @@ jobs:
       - run: pnpm --filter @atoms/backend migration:run
       - run: node test/flow.mjs
         working-directory: apps/backend
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/forma-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/forma-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser acceptance smoke test
+        env:
+          FORMA_PLAYWRIGHT_DIR: ${{ runner.temp }}/forma-browser
+        run: node apps/backend/test/browser-smoke.mjs
