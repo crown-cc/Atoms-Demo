@@ -31,7 +31,9 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
             issue:
               b.issue === "image"
                 ? "图片加载失败，移除失效图片，改用符合主题的内联 SVG 示意图。"
-                : "脚本异常或启动超时，检查 DOM 初始化顺序、空值、存储读取和外部依赖。",
+                : b.issue === "timeout"
+                  ? "浏览器未在检查时间内报告启动完成，请检查初始化是否阻塞、计时器及异步依赖。"
+                  : "浏览器启动时发生脚本异常，检查 DOM 初始化顺序、空值和存储读取。",
           }
         : undefined;
     if (!repair && (b.kind === "cancel" || b.kind === "preview")) {

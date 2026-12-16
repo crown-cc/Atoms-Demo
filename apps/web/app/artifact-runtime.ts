@@ -44,22 +44,26 @@ addEventListener("error",()=>send("error"))
 addEventListener("unhandledrejection",()=>send("error"))
 addEventListener("DOMContentLoaded",()=>{const images=${JSON.stringify(Object.fromEntries(v.assets.filter((a) => a.image).map((a) => [a.id, a.image]))).replaceAll("<", "\\u003c")};
 const photos=Array.from(document.querySelectorAll("img[data-asset-id]"))
-const loads=photos.map(img=>new Promise(resolve=>{
-  img.loading="eager"
-  img.onload=()=>resolve(img.naturalWidth>0)
-  img.onerror=()=>{
-    img.hidden=true;img.style.display="none"
-    const note=document.createElement("span")
-    note.textContent=img.alt||"图片暂不可用"
-    img.after(note)
-    resolve(false)
-  }
-  const src=images[img.dataset.assetId]
-  if(src)img.src=src
-  else img.onerror()
-}))
-const imageTimer=photos.length?setTimeout(()=>send("image"),8500):undefined
-Promise.all(loads).then(results=>{clearTimeout(imageTimer);setTimeout(()=>send(results.every(Boolean)?"ready":"image"),350)})
+const failedImage=img=>{
+ if(img.dataset.formaImageFailed)return
+ img.dataset.formaImageFailed="1"
+ img.hidden=true;img.style.display="none"
+ const note=document.createElement("span")
+ note.textContent=img.alt?img.alt+"（图片暂不可用）":"图片暂不可用"
+ img.after(note)
+ send("image")
+}
+photos.forEach(img=>{
+ img.loading="eager"
+ let timer=setTimeout(()=>failedImage(img),8500)
+ img.addEventListener("load",()=>{clearTimeout(timer);if(!img.naturalWidth)failedImage(img)},{once:true})
+ img.addEventListener("error",()=>{clearTimeout(timer);failedImage(img)},{once:true})
+ const src=images[img.dataset.assetId]
+ if(src)img.src=src
+ else{clearTimeout(timer);failedImage(img)}
+})
+// DOM/script startup, not remote image availability, determines artifact readiness.
+setTimeout(()=>send("ready"),350)
 })
 })()`;
     const csp =

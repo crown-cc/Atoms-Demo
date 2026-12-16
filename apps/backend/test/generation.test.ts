@@ -52,3 +52,12 @@ test("independent queries run concurrently under the existing query budget",asyn
   await research.searchWeb.execute!({query:"a"},{toolCallId:"cached",messages:[]});assert.equal(calls,4);
  }finally{for(const k of ["SEARCH_API_KEY","SEARCH_PROVIDER","SEARCH_URL","AGENT_MAX_SEARCH_CALLS"]){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}}
 });
+
+test("HTML normalization accepts harmless optional wrappers, trailing comments and script data",()=>{
+ const run=(html:string)=>preparePage(html,[],()=>{},()=>{});
+ assert.doesNotThrow(()=>run('<!doctype html><html><body><script type="application/json">{"count":1}</script><script type="application/ld+json">{"name":"demo"}</script><script type="module">const n=await Promise.resolve(1);</script></body><!-- exported -->'));
+ assert.doesNotThrow(()=>run('<html><body>正常页面</body>'));
+ assert.throws(()=>run('<!doctype html><html><body><script>let =</script></body>'));
+ assert.throws(()=>run('<!doctype html><html><script>unfinished'),/缺少结束标签/);
+ assert.throws(()=>run('<!doctype html><html><iframe src="https://example.com"></iframe></html>'));
+});

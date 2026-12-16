@@ -45,6 +45,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
               page.assets,
               assets,
               p.history.filter(m=>m.role==="user").map(m=>m.text).join("\n"),
+              step,
             );
             p.candidate = { ...page, format, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
             failedDraft=undefined;

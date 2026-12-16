@@ -30,7 +30,7 @@ export function checkUI(n: any, assets: Asset[]) {
     throw Error("引用必须使用 searchWeb 返回的网页 ID");
   if (
     (n.tagName === "script" && attrs.has("src")) ||
-    (n.tagName === "link" && attrs.get("rel") === "stylesheet")
+    (n.tagName === "link" && attrs.get("rel")?.toLowerCase().split(/\s+/).includes("stylesheet"))
   )
     throw Error("预览禁止外部脚本和样式，请全部内联");
 }

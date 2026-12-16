@@ -98,6 +98,7 @@ export function inspectArtifact(
   used: Asset[],
   available: Asset[],
   request = "",
+  warn: (message:string)=>void = ()=>{},
 ) {
   if (!task) return;
   let csvRows: string[][] | undefined;
@@ -159,7 +160,7 @@ export function inspectArtifact(
   if (task.id === "slides" && extractSlides(html).length !== slides)
     throw Error("请平铺各页，不要嵌套 data-slide");
   if (["game", "slides"].includes(task.id) && !script)
-    throw Error("缺少交互脚本");
+    warn("未检测到 JavaScript 交互脚本；可能使用原生 HTML/CSS 交互，请实际体验确认");
   if (csvRows) {
     return csvRows
       .map((row) =>

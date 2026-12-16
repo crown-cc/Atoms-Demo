@@ -39,9 +39,9 @@ test("slides enforce explicit page count and interaction", () => {
     "<section data-slide><h2>咖啡</h2></section>".repeat(3);
   inspectArtifact(slides, html, [], [], "用 3 页介绍咖啡");
   assert.throws(() => inspectArtifact(slides, html, [], [], "做 4 页"));
-  assert.throws(() =>
-    inspectArtifact(slides, html.slice(html.indexOf("<section")), [], []),
-  );
+  const warnings:string[]=[];
+  assert.doesNotThrow(() => inspectArtifact(slides, html.slice(html.indexOf("<section")), [], [],"",s=>warnings.push(s)));
+  assert.match(warnings[0],/未检测到 JavaScript/);
 });
 test("CSV quotes data, preserves Unicode and skips tables without a header", () => {
   const doc = resolveTask({ id: "document" });

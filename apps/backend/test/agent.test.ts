@@ -233,7 +233,10 @@ test("normalizes exact photo references without guessing or retaining unused ass
   );
   assert.match(page.html, /data-asset-id="img2"/);
   assert.match(page.html, /alt=""/);
-  assert.throws(() => run('<sup data-source-id="img2">1</sup>'), /web1, web10/);
+  const unavailable=run('<sup data-source-id="img2">1</sup><img data-asset-id="missing" alt="湖">');
+  assert.match(unavailable.html,/待核实/);
+  assert.match(unavailable.html,/data:image\/svg\+xml/);
+  assert.deepEqual(unavailable.assets,[]);
   assert.throws(() => run('<img src="img2"><script>let =</script>'));
 });
 
@@ -285,4 +288,15 @@ test("generation can select Office output without a preset and retain it during 
  p.history.push({role:"user",text:"修改排版"});
  await build(p,AbortSignal.timeout(5000),()=>{});
  assert.equal(p.candidate?.format,"docx");
+});
+
+test("unavailable resources are normalized in the first validation pass, without relaxing the asset allowlist",()=>{
+ const warnings:string[]=[];
+ const p:Project={id:"assets",title:"assets",history:[],versions:[],steps:[],status:"running"};
+ const html='<!doctype html><html><img src="https://unapproved.example/photo.jpg" alt="风景"><a data-source-id="unknown" href="https://unknown.example">资料</a><h1>完整内容</h1></html>';
+ const page=preparePage(html,[],n=>skillsFor(p).check(n,[]),s=>warnings.push(s));
+ assert.match(page.html,/完整内容/);assert.match(page.html,/待核实/);assert.match(page.html,/data:image\/svg\+xml/);
+ assert.doesNotMatch(page.html,/unapproved\.example|unknown\.example/);
+ assert.ok(warnings.length>=2);
+ assert.throws(()=>preparePage('<!doctype html><html><script src="external.js"></script></html>',[],n=>skillsFor(p).check(n,[]),()=>{}));
 });
