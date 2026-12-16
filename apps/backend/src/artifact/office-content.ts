@@ -1,4 +1,5 @@
-import type {DefaultTreeAdapterMap} from "parse5";
+import {parse,serialize,type DefaultTreeAdapterMap} from "parse5";
+import type {Version} from "@atoms/contracts";
 type Element=DefaultTreeAdapterMap["element"];
 export type OfficeImage={data:Buffer;uri:string;type:"png"|"jpg";width:number;height:number;alt:string};
 export const attribute=(n:Element,key:string)=>n.attrs.find(a=>a.name===key)?.value;
@@ -50,4 +51,18 @@ export function embeddedImage(n:Element):OfficeImage|undefined{
 export function contain(image:{width:number;height:number},w:number,h:number){
  const scale=Math.min(w/image.width,h/image.height);
  return {width:image.width*scale,height:image.height*scale};
+}
+
+// Resolve the same immutable embedded assets as the preview. Never fetch arbitrary URLs.
+export function officeHtml(v:Version){
+ const doc=parse(v.html);
+ const assets=new Map(v.assets.filter(a=>a.image?.startsWith("data:image/")).map(a=>[a.id,a.image!]));
+ function walk(n:DefaultTreeAdapterMap["node"]){
+  if("tagName" in n&&n.tagName==="img"){
+   const id=attribute(n,"data-asset-id"),src=id&&assets.get(id);
+   if(src){n.attrs=n.attrs.filter(a=>a.name!=="src"&&a.name!=="srcset");n.attrs.push({name:"src",value:src});}
+  }
+  if("childNodes" in n)n.childNodes.forEach(walk);
+ }
+ walk(doc);return serialize(doc);
 }

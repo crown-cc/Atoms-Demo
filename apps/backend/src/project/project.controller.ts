@@ -6,6 +6,7 @@ import type { Project } from "@atoms/contracts";
 import { markdownDocument } from "../artifact/markdown.js";
 import { wordDocument } from "../document.js";
 import { powerpoint } from "../presentation.js";
+import {officeHtml} from "../artifact/office-content.js";
 import { resolveTask, presets } from "../tasks.js";
 import { standaloneHtml } from "../artifact/standalone.js";
 import { limits } from "../config/limits.js";
@@ -66,7 +67,7 @@ export class ProjectController {
     const v = p.versions[Number(version) - 1];
     if (!/^[1-9]\d*$/.test(version) || !v) throw new NotFoundException();
     if((v.format??(p.task?.id==="slides"?"pptx":"html"))!=="pptx")throw new NotFoundException();
-    const file = await powerpoint(v.html);
+    const file = await powerpoint(officeHtml(v));
     res
       .set({
         "Content-Type":
@@ -114,7 +115,7 @@ export class ProjectController {
         "Content-Disposition":
           attachment(filenameFor(v,p.title,"docx")),
       })
-      .send(await wordDocument(v.html));
+      .send(await wordDocument(officeHtml(v)));
   }
   @Post("projects/:id/attachments")
   async upload(@Req() req:Request,@Param("id") id:string){

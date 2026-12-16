@@ -139,3 +139,13 @@ test("Office exports preserve inline raster images and explicit slide colors",as
  const external=extractSlides('<section data-slide><h2>图文</h2><img src="https://example.test/a.png" alt="示意"></section>')[0];
  assert.equal(external.images,undefined);assert.ok(external.lines.some(line=>line.includes("示意")));
 });
+
+import {officeHtml} from "../src/artifact/office-content.js";
+test("Office export resolves embedded preview asset IDs without network access",async()=>{
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4f0AAAAASUVORK5CYII=";
+ const v={html:'<section data-slide><h2>图片</h2><img data-asset-id="upload-photo" alt="产品"></section>',summary:"test",assets:[{id:"upload-photo",title:"产品",url:"",image:"data:image/png;base64,"+png}]};
+ const html=officeHtml(v);
+ assert.equal(extractSlides(html)[0].images?.length,1);
+ assert.ok((await powerpoint(html)).includes(Buffer.from("ppt/media/")));
+ assert.ok((await wordDocument(html)).includes(Buffer.from("word/media/")));
+});

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import type {Request} from "express";
-import {BadRequestException,PayloadTooLargeException,ServiceUnavailableException,HttpException} from "@nestjs/common";
+import {BadRequestException,PayloadTooLargeException,ServiceUnavailableException,TooManyRequestsException} from "@nestjs/common";
 import {db} from "../db.js";
 import type {AttachmentRef} from "@atoms/contracts";
 type Row=AttachmentRef & {project_id:string;storage:string;object_key:string;extracted:string|null};
