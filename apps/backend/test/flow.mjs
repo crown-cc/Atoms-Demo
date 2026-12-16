@@ -48,7 +48,8 @@ try {
     p = JSON.parse(stream.trim().split("data: ").at(-1)).project;
     assert.ok(p.candidate);
     const receipt = { kind: "preview", ok, run: p.run };
-    assert.match(stream, /"draft":/);
+    assert.match(stream, /"run":/);
+    assert.match(stream, /"project":/);
     const response=await post(path+"/action",receipt);
     if(ok)p=await response.json();
     else{

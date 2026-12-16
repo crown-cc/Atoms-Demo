@@ -24,7 +24,9 @@ export type Version = {
 };
 export type Model = "deepseek-flash" | "deepseek-v4-pro";
 export type Effort = "off" | "low" | "high" | "max";
+export type ProductPlan = { goal:string; features:string[]; design:string; acceptance:string[] };
 export type Project = {
+  plan?: ProductPlan;
   task?: Task;
   model?: Model;
   effort?: Effort;

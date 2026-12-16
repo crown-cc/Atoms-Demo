@@ -1,0 +1,156 @@
+import { BadRequestException, ConflictException } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Project } from "@atoms/contracts";
+import { build, GenerationFailure } from "../agent.js";
+import { owner, read, save } from "../project/project.repository.js";
+
+export const live = new Map<string, Project>();
+export const active = new Map<string, AbortController>();
+const limits = new Map<string, number[]>();
+export async function runAction(req:Request,id:string,b:any,res:Response) {
+    const key = owner(req),
+      p = await read(id, key);
+    if (p.run !== b.run) throw new ConflictException();
+    const previous = p.run!;
+    const repair =
+      b.kind === "preview" && b.ok === false && p.candidate && !p.repaired
+        ? {
+            draft: p.candidate,
+            issue:
+              b.issue === "image"
+                ? "图片加载失败，移除失效图片，改用符合主题的内联 SVG 示意图。"
+                : "脚本异常或启动超时，检查 DOM 初始化顺序、空值、存储读取和外部依赖。",
+          }
+        : undefined;
+    if (!repair && (b.kind === "cancel" || b.kind === "preview")) {
+      if (b.kind === "preview") {
+        if (!p.candidate) throw new ConflictException();
+        if (b.ok === true) {
+          p.steps.push("预览启动成功");
+          p.candidate.steps = p.steps;
+          p.versions.push(p.candidate);
+          p.history.push({ role: "assistant", text: p.candidate.summary });
+          p.status = "idle";
+        } else p.status = "自动修复后预览仍异常，本次修改未发布";
+      } else {
+        active.get(id)?.abort();
+        p.status = "已停止";
+      }
+      delete p.question;
+      delete p.fields;
+      delete p.progress;
+      delete p.candidate;
+      p.run = randomUUID();
+      await save(p, key, previous);
+      return res.json(p);
+    }
+    if (active.has(id) || (p.candidate && !repair))
+      throw new ConflictException();
+    const text = z
+      .string()
+      .trim()
+      .min(1)
+      .max(3000)
+      .safeParse(repair ? "repair" : b.text);
+    if (!text.success) throw new BadRequestException();
+    const options = z
+      .object({
+        model: z.enum(["deepseek-flash", "deepseek-v4-pro"]).optional(),
+        effort: z.enum(["off", "low", "high", "max"]).optional(),
+      })
+      .safeParse(b);
+    if (!options.success) throw new BadRequestException();
+    p.model =
+      options.data.model ??
+      p.model ??
+      (process.env.DEEPSEEK_MODEL === "deepseek-v4-pro"
+        ? "deepseek-v4-pro"
+        : "deepseek-flash");
+    p.effort = options.data.effort ?? p.effort ?? "high";
+    const ip = req.ip || key,
+      now = Date.now(),
+      recent = (limits.get(ip) || []).filter((t) => now - t < 60000);
+    if (recent.length >= 8) return res.status(429).send("请求过于频繁");
+    limits.set(ip, [...recent, now]);
+    if (repair) {
+      p.repaired = true;
+      delete p.candidate;
+    } else {
+      delete p.repaired;
+      const index = b.baseIndex ?? p.versions.length - 1;
+      if (!Number.isInteger(index) || index < -1 || index >= p.versions.length)
+        throw new BadRequestException();
+      p.baseIndex = index === -1 ? undefined : index;
+      p.history.push({ role: "user", text: text.data });
+      p.steps = [];
+    }
+    delete p.question;
+    delete p.fields;
+    delete p.progress;
+    p.status = "running";
+    p.run = randomUUID();
+    const ac = new AbortController();
+    await save(p, key, previous);
+    active.set(id, ac);
+    live.set(id, p);
+    res.set({
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      "Content-Encoding": "identity",
+      "X-Accel-Buffering": "no",
+    });
+    res.flushHeaders();
+    res.write(": " + " ".repeat(2048) + "\n\n");
+    const send = (data: object) =>
+      res.write("data: " + JSON.stringify(data) + "\n\n");
+    const timer = setInterval(() => res.write(": ping\n\n"), 10000);
+    try {
+      if (repair) {
+        const text = "预览未通过，自动修复 1/1";
+        p.steps.push(text);
+        send({ text });
+      }
+      send({ run: p.run });
+      await build(
+        p,
+        AbortSignal.any([ac.signal, AbortSignal.timeout(210000)]),
+        (text) => {
+          p.steps.push(text);
+          send({ text });
+        },
+        repair,
+        (patch) => {
+          p.progress = { ...p.progress, ...patch };
+          send({ patch });
+        },
+      );
+      p.status = p.question ? "waiting_input" : "waiting_preview";
+      if (p.question) p.history.push({ role: "assistant", text: p.question });
+    } catch (e) {
+      delete p.candidate;
+      delete p.question;
+      p.status =
+        e instanceof GenerationFailure
+          ? e.message
+          : e instanceof Error && "statusCode" in e && e.statusCode === 401
+            ? "DeepSeek 鉴权失败（401），请核对后端 DEEPSEEK_API_KEY 和 DEEPSEEK_BASE_URL"
+            : process.env.DEEPSEEK_API_KEY
+              ? "生成中断，未发布本次修改"
+              : String(e);
+    } finally {
+      clearInterval(timer);
+      delete p.progress;
+      try {
+        if (!ac.signal.aborted) {
+          await save(p, key, p.run);
+          send({ project: p });
+        }
+      } finally {
+        active.delete(id);
+        live.delete(id);
+        res.end();
+      }
+    }
+}
