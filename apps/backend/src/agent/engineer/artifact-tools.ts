@@ -284,7 +284,9 @@ export function createArtifactTools(
       return (
         "请保留原有内容并修正：" +
         failure +
-        (failedDraft
+        (files && isReactProject(files)
+          ? "。保留 React 多文件工程，使用 stageFile 修正源码后调用 finishProject 重新编译；不要改成单 HTML 或调用 patchHtml。"
+          : failedDraft
           ? "。优先调用 patchHtml 对刚才失败的草稿进行精准修复，勿重复输出全文。"
           : "。重新生成精简且完整的 HTML。")
       );

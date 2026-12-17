@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+repo="$PWD"
 [[ "$(node -v)" = "v$(cat .nvmrc)" ]]
 out=${1:?output directory}
 mkdir -p "$out"
@@ -15,5 +16,6 @@ cd "$work"
 pnpm install --frozen-lockfile --prefer-offline
 pnpm build
 pnpm --filter @atoms/backend deploy --legacy --prod "$out/api"
+cp "$repo/deploy/react-smoke.mjs" "$out/api/react-smoke.mjs"
 cp -R apps/web/.next/standalone "$out/web"
 cp -R apps/web/.next/static "$out/web/apps/web/.next/static"

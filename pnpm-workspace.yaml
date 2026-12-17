@@ -1,3 +1,8 @@
 packages:
   - apps/*
   - packages/*
+
+# Releases are assembled on macOS and run on Linux amd64.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current, x64]

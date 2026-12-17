@@ -18,6 +18,16 @@ const files = [
   { path: "b.js", content: "count++;" },
 ];
 const ctx = { toolCallId: "test", messages: [] };
+test("React build failures retain sources and request a React repair", async () => {
+  const p: Project = { id: "repair", title: "test", versions: [], history: [], steps: [], status: "running" };
+  const tools = createArtifactTools(p, undefined, [], () => {});
+  await tools.stageFile.execute!({ path: "src/App.tsx", content: "export default function App(){ return <main>" }, ctx);
+  const result = await tools.finishProject.execute!({ summary: "test" }, ctx);
+  assert.match(String(result), /stageFile.*finishProject/);
+  assert.match(String(result), /不要改成单 HTML/);
+  assert.ok(p.failedDraft?.version.files?.some(file => file.path === "src/App.tsx"));
+  assert.equal(p.candidate, undefined);
+});
 test("project generation, revision and standalone archive preserve paths and order", async () => {
   const p: Project = {
     id: "x",
