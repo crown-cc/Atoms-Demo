@@ -13,7 +13,7 @@ test("catalog exposes distinct skills and tools; registry follows runtime policy
  for(const name of Object.keys(r.tools))assert.ok(catalog.tools.some(t=>t.id===name));
  assert.ok(r.activeTools(0).includes("loadSkill"));
  assert.ok(r.activeTools(0).includes("getIcons"));
- assert.deepEqual(r.activeTools(100),["generateHtml"]);
+ assert.deepEqual(r.activeTools(100),["generateHtml","generateSlides"]);
  const base:Version={html:"<!doctype html><html></html>",summary:"",assets:[]};
  const repair=createEngineerTools(project,base,[],new AbortController().signal,()=>{},undefined,true);
  assert.deepEqual(repair.activeTools(0),["generateHtml","patchHtml"]);

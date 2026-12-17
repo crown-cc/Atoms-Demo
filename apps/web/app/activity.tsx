@@ -7,7 +7,7 @@ import { ReasoningText } from "./reasoning-text";
 const tools:Record<string,{title:string;icon:typeof Search}> = {
  searchWeb:{title:"联网检索",icon:Search},searchImages:{title:"搜索配图",icon:ImageIcon},
  askUser:{title:"需求澄清",icon:MessageCircleQuestion},submitPlan:{title:"制定应用方案",icon:ListChecks},
- generateHtml:{title:"生成应用文件",icon:FileCode2},patchHtml:{title:"修改应用文件",icon:FileCode2},
+ generateHtml:{title:"生成应用文件",icon:FileCode2},generateSlides:{title:"生成幻灯片",icon:FileCode2},patchHtml:{title:"修改应用文件",icon:FileCode2},
  loadSkill:{title:"加载专业技能",icon:BookOpen},readAttachment:{title:"读取附件",icon:BookOpen},getIcons:{title:"获取图标",icon:Shapes},getCurrentTime:{title:"获取当前时间",icon:Clock3},
  preview:{title:"检查应用预览",icon:CheckCircle2},model:{title:"模型执行",icon:Clock3},modelStep:{title:"模型回合",icon:Clock3},reasoning:{title:"模型推理",icon:Clock3},modelNote:{title:"执行说明",icon:MessageCircleQuestion},
 };

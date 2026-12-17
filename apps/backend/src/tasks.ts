@@ -43,7 +43,9 @@ export function resolveTask(value: unknown): Task | undefined {
     throw Error("未知分类");
   const preset = presets.find((t) => t.id === value.id);
   if (!preset) throw Error("未知分类");
-  return { id: preset.id, name: preset.name };
+  const theme="deckTheme" in value?value.deckTheme:undefined;
+  if(theme!==undefined&&(preset.id!=="slides"||typeof theme!=="string"||!["business","dark","editorial","minimal","creative","academic"].includes(theme)))throw Error("未知幻灯片主题");
+  return { id: preset.id, name: preset.name, ...(theme?{deckTheme:theme as NonNullable<Task["deckTheme"]>}: {}) };
 }
 const instructions: Record<Task["id"], string> = {
   research:

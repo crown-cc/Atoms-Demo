@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import type {Request} from "express";
-import {BadRequestException,PayloadTooLargeException,ServiceUnavailableException,TooManyRequestsException} from "@nestjs/common";
+import {BadRequestException,PayloadTooLargeException,ServiceUnavailableException,HttpException} from "@nestjs/common";
 import {db} from "../db.js";
 import type {AttachmentRef} from "@atoms/contracts";
 type Row=AttachmentRef & {project_id:string;storage:string;object_key:string;extracted:string|null};
@@ -61,7 +61,7 @@ export async function uploadAttachment(projectId:string,name:string,req:Request)
  if(!mime||!name.trim()||name.length>240||/[\x00-\x1f\/\\]/.test(name))throw new BadRequestException("不支持的文件类型或文件名");
  const policy=attachmentLimits();
  if(Number(req.headers["content-length"]||0)>policy.file)throw new PayloadTooLargeException("附件超过服务端单文件上传配额");
- if(uploads.has(projectId)||uploads.size>=policy.concurrent)throw new TooManyRequestsException("附件上传繁忙，请稍后重试");
+ if(uploads.has(projectId)||uploads.size>=policy.concurrent)throw new HttpException("附件上传繁忙，请稍后重试",429);
  uploads.add(projectId);
  const id=randomUUID(),object_key=projectId+"/"+id,tmp=resolve(tmpdir(),"forma-upload-"+id);
  let stored:Pick<Row,"storage"|"object_key">|undefined;

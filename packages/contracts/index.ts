@@ -1,6 +1,7 @@
 export type Task = {
   id: "web" | "game" | "slides" | "document" | "research";
   name: string;
+  deckTheme?:import("./deck.js").DeckTheme;
 };
 export type Preset = Task & {
   examples: string[];

@@ -180,7 +180,7 @@ export async function powerpointDeck(spec:DeckSpec,assets:Asset[]){
    else{
     const image=sceneImage(el.id,assets);
     if(image){const size=contain(image,box.w,box.h);slide.addImage({data:image.uri,x:box.x+(box.w-size.width)/2,y:box.y+(box.h-size.height)/2,w:size.width,h:size.height,altText:el.alt});}
-    else slide.addText(el.alt||"配图暂不可用",{...box,color:"777777",fontSize:16,align:"center",valign:"mid"});
+    else slide.addText(el.alt||"配图暂不可用",{...box,color:"777777",fontSize:16,align:"center",valign:"middle"});
    }
   }
  }

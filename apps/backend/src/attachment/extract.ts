@@ -13,7 +13,7 @@ function decodeXml(s:string){
 function xmlText(xml:string,tag:string){return [...xml.matchAll(new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+tag+">","g"))].map(m=>decodeXml(m[1].replace(/<[^>]*>/g,""))).join("");}
 async function zipText(zip:JSZip,name:string,quota:{left:number}){
  const item=zip.file(name);if(!item)return "";
- const stream=item.nodeStream("nodebuffer");const chunks:Buffer[]=[];
+ const stream=item.nodeStream("nodebuffer") as import("node:stream").Readable;const chunks:Buffer[]=[];
  for await(const chunk of stream){const part=Buffer.from(chunk);quota.left-=part.length;if(quota.left<0){stream.destroy();throw Error("Office 文件解压资源超出配额");}chunks.push(part);}
  return Buffer.concat(chunks).toString("utf8");
 }
@@ -76,8 +76,9 @@ export async function extractedText(projectId:string,id:string,signal?:AbortSign
    const bytes=await attachmentBytes(row,signal);
    let text=await localExtract(row.name,bytes);
    if(text===undefined||(!text.trim()&&/\.(docx|pptx)$/i.test(row.name)))text=await recognize(row.name,row.mime,bytes,signal);
-   await db.query("UPDATE atoms_attachments SET extracted=$1 WHERE project_id=$2 AND id=$3",[text.replaceAll("\u0000",""),projectId,id]);
-   return text.replaceAll("\u0000","");
+   const clean=(text??"").replaceAll("\u0000","");
+   await db.query("UPDATE atoms_attachments SET extracted=$1 WHERE project_id=$2 AND id=$3",[clean,projectId,id]);
+   return clean;
   })();pending.set(key,job);void job.finally(()=>pending.delete(key)).catch(()=>{});
  }
  return pending.get(key)!;

@@ -21,7 +21,13 @@ export const deckSchema=z.object({
   table:z.object({headers:z.array(z.string()).min(1),rows:z.array(z.array(z.string()))}).optional(),
   sourceIds:z.array(z.string()).optional()
  })).min(1)
-});
+}).superRefine((deck,ctx)=>{deck.slides.forEach((s,i)=>{
+ const issue=(message:string)=>ctx.addIssue({code:"custom",path:["slides",i],message});
+ if(s.layout==="chart"&&(!s.chart?.values.length||s.chart.values.length!==s.chart.labels.length))issue("图表必须包含数量一致的标签和数值");
+ if(s.layout==="table"&&(!s.table||s.table.rows.some(r=>r.length!==s.table!.headers.length)))issue("表格每行必须与表头列数一致");
+ if(s.layout==="image-text"&&!s.imageId)issue("图文版式需要有效图片 ID");
+ if(s.layout==="table"&&s.items?.length)issue("表格补充说明请放在 subtitle，避免内容被忽略");
+ });});
 export type Box={x:number;y:number;w:number;h:number};
 type Text=Box&{kind:"text";text:string;size:number;color:string;bold?:boolean;align?:"left"|"center"|"right"};
 type Shape=Box&{kind:"rect";color:string};
@@ -34,10 +40,17 @@ export function scenes(deck:DeckSpec,assets:Asset[]=[]):Scene[]{
  return deck.slides.map((s,index)=>{
   const e:Element[]=[];
   const rect=(x:number,y:number,w:number,h:number,color=t.surface)=>e.push({kind:"rect",x,y,w,h,color});
-  const text=(value:string,x:number,y:number,w:number,h:number,size=25,color=t.fg,bold=false,align:Text["align"]="left")=>{if(value)e.push({kind:"text",text:value,x,y,w,h,size,color,bold,align})};
+  const text=(value:string,x:number,y:number,w:number,h:number,size=25,color=t.fg,bold=false,align:Text["align"]="left")=>{
+   if(!value)return;
+   if(w<=0||h<=0)throw Error("第 "+(index+1)+" 页文字空间不足，请调整版式");
+   const lines=(font:number)=>value.split("\n").reduce((sum,line)=>sum+Math.max(1,Math.ceil(Array.from(line).reduce((n,c)=>n+(/[\u0000-\u00ff]/.test(c)?.62:1),0)*font/w)),0);
+   while(size>12&&lines(size)*size*1.18>h)size=Math.max(12,size-1);
+   if(lines(size)*size*1.18>h)throw Error("第 "+(index+1)+" 页内容超出版面，请精简或调整布局");
+   e.push({kind:"text",text:value,x,y,w,h,size,color,bold,align});
+  };
   const items=s.items??[];
   const cover=s.layout==="cover"||s.layout==="closing";
-  const footer=s.sourceIds?.filter(id=>assets.some(a=>a.id===id&&!a.image)).map(id=>assets.find(a=>a.id===id)!.title).join(" · ")??"";
+  const footer=s.sourceIds?.map(id=>assets.find(a=>a.id===id&&!a.image)?.title??"来源待核实").join(" · ")??"";
   rect(0,0,W,8,t.accent);
   text(deck.title,62,32,1050,30,17,t.accent,true);
   text(String(index+1).padStart(2,"0")+" / "+deck.slides.length,1120,32,100,30,17,t.accent,true,"right");
@@ -51,14 +64,15 @@ export function scenes(deck:DeckSpec,assets:Asset[]=[]):Scene[]{
     const bx=x+(i%columns)*(cw+gap),by=top+Math.floor(i/columns)*(ch+gap);
     if(ch<=0||cw<=0)throw Error("页面内容过密，请调整版式或拆页");
     rect(bx,by,cw,ch);
-    const head=Math.min(45,ch*.35);
+    const head=it.title?Math.min(45,ch*.35):0;
     text(it.title,bx+18,by+12,cw-36,Math.max(1,head-8),Math.min(26,head*.7),t.accent,true);
     text(it.text,bx+18,by+head+12,cw-36,Math.max(1,ch-head-24),22);
    });
   }
   if(s.layout==="image-text"&&s.imageId){
    blocks(items,62,y,540,bottom-y,1);
-   e.push({kind:"image",id:s.imageId,alt:s.imageAlt??"",x:630,y,w:588,h:bottom-y});
+   if(assets.some(a=>a.id===s.imageId&&a.image))e.push({kind:"image",id:s.imageId,alt:s.imageAlt??"",x:630,y,w:588,h:bottom-y});
+   else{text(s.imageAlt||"配图待补充",630,y,588,bottom-y,20,t.fg,false,"center");}
   }else if(s.layout==="chart"&&s.chart&&s.chart.labels.length===s.chart.values.length&&s.chart.values.length){
    const {labels,values,unit}=s.chart;
    const chartW=items.length?770:1156,chartH=bottom-y-55;
@@ -84,18 +98,18 @@ export function scenes(deck:DeckSpec,assets:Asset[]=[]):Scene[]{
    const cols=s.layout==="columns"?2:s.layout==="cards"?3:s.layout==="timeline"?Math.min(4,Math.max(1,items.length)):1;
    blocks(items,62,y,1156,bottom-y,cols);
   }
-  if(footer)text("来源："+footer,62,651,1156,34,13,t.accent);
+  if(footer)text("来源："+footer,62,651,1156,55,13,t.accent);
   return {background:t.bg,elements:e};
  });
 }
 const esc=(s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
 export function deckHtml(deck:DeckSpec,assets:Asset[]=[]){
  const scene=scenes(deck,assets);
- const pages=scene.map((page,i)=>'<section data-slide aria-label="第 '+(i+1)+' 页" '+(i?'hidden':'')+'><div class="canvas" style="background:#'+page.background+'"><h2 class="sr">'+esc(deck.slides[i].title)+'</h2>'+page.elements.map(el=>{
+ const pages=scene.map((page,i)=>'<section data-slide aria-label="第 '+(i+1)+' 页" '+(i?'hidden':'')+'><div class="canvas" style="background:#'+page.background+'"><h2 class="sr">'+esc(deck.slides[i].title)+'</h2>'+(deck.slides[i].sourceIds??[]).filter(id=>assets.some(a=>a.id===id&&!a.image)).map(id=>'<sup class="sr" data-source-id="'+esc(id)+'">来源</sup>').join("")+''+page.elements.map(el=>{
   const pos='position:absolute;left:'+el.x+'px;top:'+el.y+'px;width:'+el.w+'px;height:'+el.h+'px;';
   if(el.kind==="rect")return '<div style="'+pos+'background:#'+el.color+'"></div>';
   if(el.kind==="image")return '<img data-asset-id="'+esc(el.id)+'" alt="'+esc(el.alt)+'" style="'+pos+'object-fit:contain">';
-  return '<div style="'+pos+'color:#'+el.color+';font-size:'+el.size+'px;font-weight:'+(el.bold?700:400)+';text-align:'+(el.align??"left")+';line-height:1.12;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden">'+esc(el.text)+'</div>';
+  return '<div style="'+pos+'color:#'+el.color+';font-size:'+el.size+'px;font-weight:'+(el.bold?700:400)+';text-align:'+(el.align??"left")+';line-height:1.18;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden">'+esc(el.text)+'</div>';
  }).join("")+'</div></section>').join("");
  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(deck.title)+'</title><style>*{box-sizing:border-box}body{margin:0;background:#24262b;font-family:"Microsoft YaHei",Arial,sans-serif}main{height:calc(100dvh - 56px);display:grid;place-items:center;overflow:hidden}section{position:relative;width:min(100vw,calc((100dvh - 56px)*16/9));aspect-ratio:16/9;overflow:hidden}section[hidden]{display:none}.canvas{width:1280px;height:720px;transform-origin:top left;position:absolute}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}nav{height:56px;display:flex;gap:18px;align-items:center;justify-content:center;color:white}button{padding:8px 18px;border:0;border-radius:7px;cursor:pointer}button:disabled{opacity:.4;cursor:default}@media print{body{background:white}main{display:block;height:auto;overflow:visible}section,section[hidden]{display:block;width:100%;break-after:page;aspect-ratio:16/9}nav{display:none}}</style></head><body><main>'+pages+'</main><nav><button id="prev">上一页</button><span id="count"></span><button id="next">下一页</button></nav><script>(()=>{const pages=[...document.querySelectorAll("section[data-slide]")];let i=0;const prev=document.getElementById("prev"),next=document.getElementById("next"),count=document.getElementById("count");function resize(){pages.forEach(p=>{if(!p.hidden)p.firstElementChild.style.transform="scale("+p.clientWidth/1280+")"})}function show(n){i=Math.max(0,Math.min(pages.length-1,n));pages.forEach((p,j)=>p.hidden=i!==j);prev.disabled=i===0;next.disabled=i===pages.length-1;count.textContent=(i+1)+" / "+pages.length;resize()}prev.onclick=()=>show(i-1);next.onclick=()=>show(i+1);addEventListener("keydown",e=>{if(e.key==="ArrowRight")show(i+1);if(e.key==="ArrowLeft")show(i-1)});addEventListener("resize",resize);show(0)})();</script></body></html>';
 }
