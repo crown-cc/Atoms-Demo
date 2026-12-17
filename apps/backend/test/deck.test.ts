@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
 import {deckSchema,deckHtml,scenes,themes} from "../src/artifact/deck.js";
-import {powerpointDeck} from "../src/presentation.js";
+import {powerpoint,powerpointDeck} from "../src/presentation.js";
 import {createArtifactTools} from "../src/agent/engineer/artifact-tools.js";
 import {contextFor} from "../src/agent/context/context.js";
 import type {DeckSpec,Project} from "@atoms/contracts";
@@ -54,4 +54,19 @@ test("preview and editable PPTX share line breaks and image fallback",async()=>{
  assert.match(xml,/wrap="none"/);
  assert.match(html,/配图说明/);
  assert.match(xml,/配图说明/);
+});
+
+test("Office exports use a compatible Chinese face for all runs and theme defaults",async()=>{
+ const files=[await powerpointDeck(spec,[]),await powerpoint("<section data-slide><h1>中文标题</h1><p>中文正文</p></section>")];
+ for(const bytes of files){
+  const zip=await JSZip.loadAsync(bytes);
+  const slides=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide[0-9]+\.xml$/.test(n));
+  for(const name of slides){
+   const xml=await zip.file(name)!.async("string");
+   assert.doesNotMatch(xml,/PingFang/);
+   assert.match(xml,/<a:ea typeface="Microsoft YaHei"/);
+  }
+  const theme=await zip.file("ppt/theme/theme1.xml")!.async("string");
+  assert.match(theme,/<a:latin typeface="Microsoft YaHei"/);
+ }
 });

@@ -2,11 +2,17 @@ import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { createRequire } from "node:module";
 import {exportTheme} from "./artifact/export-theme.js";
 import type {DeckSpec,Asset} from "@atoms/contracts";
-import {scenes,sceneImage,deckFont,lineHeight} from "./artifact/deck.js";
+import {scenes,sceneImage,lineHeight} from "./artifact/deck.js";
 import {embeddedImage,contain,declarations,hexColor,type OfficeImage} from "./artifact/office-content.js";
 const PptxGenJS: typeof import("pptxgenjs").default = createRequire(
   import.meta.url,
 )("pptxgenjs");
+
+// Use an Office-compatible CJK face rather than the browser-only macOS font.
+const officeFont = "Microsoft YaHei";
+function officeTheme(deck: InstanceType<typeof PptxGenJS>) {
+  deck.theme = { headFontFace: officeFont, bodyFontFace: officeFont };
+}
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
@@ -79,6 +85,7 @@ export async function powerpoint(html: string) {
   if (!pages.length) throw Error("未识别到静态幻灯片");
   const deck = new PptxGenJS();
   deck.layout = "LAYOUT_WIDE";
+  officeTheme(deck);
   deck.author = "Forma";
   deck.title = pages[0].title;
   const width = 13.333;
@@ -92,7 +99,7 @@ export async function powerpoint(html: string) {
     const hasImages=!!images?.length;
     const twoColumns=!hasImages&&layout==="two-column"&&columns?.length===2;
     const base = {
-      fontFace: "Microsoft YaHei",
+      fontFace: officeFont,
       lang: "zh-CN",
       margin: 0,
       fit: "shrink" as const,
@@ -169,18 +176,18 @@ export async function powerpoint(html: string) {
 }
 
 export async function powerpointDeck(spec:DeckSpec,assets:Asset[]){
- const deck=new PptxGenJS();deck.layout="LAYOUT_WIDE";deck.author="Forma";deck.title=spec.title;
+ const deck=new PptxGenJS();officeTheme(deck);deck.layout="LAYOUT_WIDE";deck.author="Forma";deck.title=spec.title;
  const scale=96;
  for(const scene of scenes(spec,assets)){
   const slide=deck.addSlide();slide.background={color:scene.background};
   for(const el of scene.elements){
    const box={x:el.x/scale,y:el.y/scale,w:el.w/scale,h:el.h/scale};
    if(el.kind==="rect")slide.addShape(deck.ShapeType.rect,{...box,fill:{color:el.color},line:{transparency:100}});
-   else if(el.kind==="text")slide.addText(el.text,{...box,fontFace:deckFont,lang:"zh-CN",fontSize:el.size*.75,color:el.color,bold:el.bold,align:el.align??"left",valign:"top",margin:0,wrap:false,lineSpacing:el.size*.75*lineHeight,paraSpaceBefore:0,paraSpaceAfter:0});
+   else if(el.kind==="text")slide.addText(el.text,{...box,fontFace:officeFont,lang:"zh-CN",fontSize:el.size*.75,color:el.color,bold:el.bold,align:el.align??"left",valign:"top",margin:0,wrap:false,lineSpacing:el.size*.75*lineHeight,paraSpaceBefore:0,paraSpaceAfter:0});
    else{
     const image=sceneImage(el.id,assets);
     if(image){const size=contain(image,box.w,box.h);slide.addImage({data:image.uri,x:box.x+(box.w-size.width)/2,y:box.y+(box.h-size.height)/2,w:size.width,h:size.height,altText:el.alt});}
-    else slide.addText(el.alt||"配图暂不可用",{...box,color:"777777",fontSize:16,align:"center",valign:"middle"});
+    else slide.addText(el.alt||"配图暂不可用",{...box,fontFace:officeFont,lang:"zh-CN",color:"777777",fontSize:16,align:"center",valign:"middle"});
    }
   }
  }
