@@ -1,4 +1,5 @@
 import {viteScaffold} from "../artifact/react-project.js";
+import {conversationTitle} from "./title.js";
 import { projectZip } from "../artifact/web-project.js";
 import { Controller, Get, Post, Req, Res, Body, Param, BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -182,7 +183,7 @@ export class ProjectController {
     if (!title.success) throw new BadRequestException();
     const p: Project = {
       id: randomUUID(),
-      title: title.data.slice(0, 26),
+      title: conversationTitle(title.data),
       versions: [],
       history: [],
       steps: [],

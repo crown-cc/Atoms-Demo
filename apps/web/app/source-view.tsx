@@ -201,12 +201,31 @@ export function SourceView({
   const text = writing===path?html:current?.text??html;
   const highlighted=useMemo(()=>syntax.highlight(text,{language,ignoreIllegals:true}).value,[text,language]);
   const editorRef=useRef<HTMLDivElement>(null);
+  const tabsRef=useRef<HTMLDivElement>(null);
   const [followTail,setFollowTail]=useState(true);
   useLayoutEffect(()=>{setFollowTail(true);},[path,writing]);
   useLayoutEffect(()=>{
     const editor=editorRef.current;
-    if(editor&&writing===path&&followTail)editor.scrollTop=editor.scrollHeight;
+    if(!editor||writing!==path||!followTail)return;
+    const follow=()=>{editor.scrollTop=editor.scrollHeight;};
+    follow();
+    const frame=requestAnimationFrame(follow);
+    const observer=new ResizeObserver(follow);
+    observer.observe(editor);
+    if(editor.firstElementChild)observer.observe(editor.firstElementChild);
+    const code=editor.querySelector("pre");
+    if(code)observer.observe(code);
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();};
   },[text,path,writing,followTail]);
+  useLayoutEffect(()=>{
+    const tabs=tabsRef.current;
+    const selected=tabs?.querySelector<HTMLElement>(".selectedFile");
+    if(!tabs||!selected)return;
+    const left=selected.offsetLeft-tabs.offsetLeft;
+    if(left<tabs.scrollLeft)tabs.scrollLeft=left;
+    else if(left+selected.offsetWidth>tabs.scrollLeft+tabs.clientWidth)
+      tabs.scrollLeft=left+selected.offsetWidth-tabs.clientWidth;
+  },[path,tabs]);
   const lineCount = text.replace(/\n$/, "").split("\n").length;
   async function copy() {
     try {
@@ -251,20 +270,13 @@ export function SourceView({
           >
             <PanelLeft size={16} />
           </button>
-          <div className="openFiles">
+          <div className="openFiles" ref={tabsRef}>
             {tabs.map((tab) => (
               <div key={tab} className={tab === path ? "selectedFile" : ""}>
                 <button
                   title={tab}
                   aria-pressed={tab === path}
                   onClick={() => select(tab)}
-                  ref={(node) => {
-                    if (node && tab === path)
-                      node.scrollIntoView({
-                        block: "nearest",
-                        inline: "nearest",
-                      });
-                  }}
                 >
                   {tab.split("/").at(-1)}
                 </button>
