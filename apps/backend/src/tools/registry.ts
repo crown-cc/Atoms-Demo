@@ -16,6 +16,7 @@ export const toolCatalog = [
  {id:"getCurrentTime",name:"当前时间",description:"获取日期、时间和时区",category:"utility"},
  {id:"readAttachment",name:"读取附件",description:"按范围读取当前项目的文本资料",category:"knowledge"},
  {id:"getIcons",name:"SVG 图标",description:"批量返回本地矢量图标",category:"utility"},
+ {id:"generateSlides",name:"生成幻灯片",description:"共享布局引擎生成 HTML 与可编辑 PPTX",category:"artifact"},
  {id:"generateHtml",name:"生成 HTML",description:"构建和校验完整单文件应用",category:"artifact"},
  {id:"patchHtml",name:"修改 HTML",description:"精准替换已有应用代码",category:"artifact"},
 ] as const;
@@ -28,13 +29,14 @@ export function createEngineerTools(p:Project,base:Project["candidate"],assets:A
  const tools={
   askUser:clarificationTool(p,repair),
   searchWeb:research.searchWeb,searchImages:research.searchImages,
-  generateHtml:artifact.generateHtml,patchHtml:artifact.patchHtml,
+  generateHtml:artifact.generateHtml,generateSlides:artifact.generateSlides,patchHtml:artifact.patchHtml,
   readAttachment:readAttachmentTool(p,signal),
   ...createUtilityTools(),
  };
  type Name=keyof typeof tools;
  function activeTools(stepNumber:number):Name[] {
   const names:Name[]=["generateHtml"];
+  if(p.task?.id==="slides"||base?.format==="pptx"||(!p.task&&!repair&&stepNumber<Math.max(0,policy.maxSteps-policy.maxWrites)))names.push("generateSlides");
   if(artifact.canPatchDraft||(base&&artifact.writes===0))names.push("patchHtml");
   if(repair||artifact.writes>0||stepNumber>=Math.max(0,policy.maxSteps-policy.maxWrites))return names;
   if(base||p.history.filter(m=>m.role==="assistant").length<2)names.push("askUser");

@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Project } from "@atoms/contracts";
 import { markdownDocument } from "../artifact/markdown.js";
 import { wordDocument } from "../document.js";
-import { powerpoint } from "../presentation.js";
+import { powerpoint,powerpointDeck } from "../presentation.js";
 import {officeHtml} from "../artifact/office-content.js";
 import { resolveTask, presets } from "../tasks.js";
 import { standaloneHtml } from "../artifact/standalone.js";
@@ -67,7 +67,7 @@ export class ProjectController {
     const v = p.versions[Number(version) - 1];
     if (!/^[1-9]\d*$/.test(version) || !v) throw new NotFoundException();
     if((v.format??(p.task?.id==="slides"?"pptx":"html"))!=="pptx")throw new NotFoundException();
-    const file = await powerpoint(officeHtml(v));
+    const file = v.deck?await powerpointDeck(v.deck,v.assets):await powerpoint(officeHtml(v));
     res
       .set({
         "Content-Type":

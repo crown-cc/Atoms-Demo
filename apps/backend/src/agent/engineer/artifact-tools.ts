@@ -6,6 +6,8 @@ import { inspectArtifact } from "../../tasks.js";
 import { checkUI } from "../../skills/index.js";
 import { artifactFilename } from "../../artifact/metadata.js";
 import { limits } from "../../config/limits.js";
+import {deckSchema,deckHtml} from "../../artifact/deck.js";
+import type {DeckSpec} from "@atoms/contracts";
 import {hydrateUploadedAssets} from "../context/attachments.js";
 
 export function applyExactPatch(html:string, edits:{before:string;after:string}[]) {
@@ -27,7 +29,8 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
         inputSchema: z.object({ summary: z.string().describe("简洁准确的交付摘要"), html: z.string().describe("完整单文件 HTML，避免无关功能和重复代码"), format:z.enum(["html","pptx","docx"]).optional().describe("明确请求演示文稿用 pptx，Word 或 Markdown 文档用 docx（均提供 Markdown 导出），普通交互网页用 html。未要求改变格式的修改可省略。") }),
         execute: async ({ html, summary,format }) => commit(html, summary,format),
       });
-  async function commit(html:string, summary:string, requested?:ArtifactFormat) {
+  const generateSlides=tool({description:"生成结构化演示文稿。主题与版式由共享引擎渲染，HTML 与 PPTX 使用相同坐标，不需要编写 CSS。",inputSchema:z.object({summary:z.string(),deck:deckSchema}),execute:async({summary,deck})=>{try{return await commit(deckHtml(deck,assets),summary,"pptx",deck)}catch(e){failure=e instanceof Error?e.message:"幻灯片布局异常";writes++;return failure}}});
+  async function commit(html:string, summary:string, requested?:ArtifactFormat, deck?:DeckSpec) {
           const format=p.task?.id==="slides"?"pptx":p.task?.id==="document"?"docx":requested??base?.format??"html";
           const task=format==="pptx"?{id:"slides" as const,name:"幻灯片"}:format==="docx"?{id:"document" as const,name:"文档表格"}:p.task;
           if (p.question || p.candidate) return "结束";
@@ -48,7 +51,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
               p.history.filter(m=>m.role==="user").map(m=>m.text).join("\n"),
               step,
             );
-            p.candidate = { ...page, assets:await hydrateUploadedAssets(p,page.assets), format, csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
+            p.candidate = { ...page, assets:await hydrateUploadedAssets(p,page.assets), format, ...(deck?{deck}:{}), csv, summary, parent: p.baseIndex, filename: artifactFilename(page.html,p.title) };
             failedDraft=undefined;
             delete p.failedDraft;
             step("网页结构与脚本语法通过检查 · "+(Buffer.byteLength(page.html)/1024).toFixed(1)+" KiB");
@@ -80,5 +83,5 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
       catch(e){failure=e instanceof Error?e.message:"补丁失败";writes++;return failure}
     }
   });
-  return {generateHtml,patchHtml,get failure(){return failure},get writes(){return writes},get canPatchDraft(){return !!failedDraft}};
+  return {generateHtml,generateSlides,patchHtml,get failure(){return failure},get writes(){return writes},get canPatchDraft(){return !!failedDraft}};
 }

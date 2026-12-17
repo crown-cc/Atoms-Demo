@@ -17,6 +17,7 @@ function publicInput(tool:string,value:unknown) {
  if(tool==="readAttachment")return {id:safeText(v.id,80),offset:v.offset,length:v.length};
  if(tool==="askUser") return {question:safeText(v.question),fields:Array.isArray(v.fields)?v.fields.slice(0,3):[]};
  if(tool==="submitPlan") return {goal:safeText(v.goal),features:v.features,design:safeText(v.design),acceptance:v.acceptance};
+ if(tool==="generateSlides")return {summary:safeText(v.summary),theme:safeText(data(v.deck).theme,80),slides:Array.isArray(data(v.deck).slides)?(data(v.deck).slides as unknown[]).length:undefined};
  if(tool==="generateHtml"||tool==="patchHtml") return {summary:safeText(v.summary),...(Array.isArray(v.edits)?{edits:v.edits.length}:{}),...(typeof v.html==="string"?{htmlBytes:Buffer.byteLength(v.html)}:{})};
  return undefined;
 }

@@ -11,3 +11,5 @@ description: Original Forma slide composition and native PPTX export guidance.
 若用户给出页数范围（如 10–12 页），选择范围内符合内容需求的页数即可，不必取上限；明确指定总页数时严格遵守。修改某一页的指令不是新的总页数要求。
 
 导出器会保留每页独立的内联纯色 background/background-color 与 color（六位或三位十六进制）。使用明确的语义内容与本地嵌入 PNG/JPEG 时，PPTX 会保留可编辑文字及栅格图片；含图时采用图文布局，非图片文字仍保留。远程配图只有在获得可信本地图片数据后才能嵌入，未嵌入图片以明确的 alt 文本表示。不能承诺 CSS 卡片、渐变、SVG、图表和交互的像素级复现。
+
+优先调用 generateSlides：六套主题（business、dark、editorial、minimal、creative、academic）及九种版式（cover、bullets、columns、cards、timeline、chart、table、image-text、closing）。items 为标题与简短正文，chart 为数值及标签，table 为表头与数据行，imageId 必须是真实资源 ID。每页保持信息密度合理，不重复生成 CSS/JS。用户明确风格时选择对应主题，未指定则根据内容自行选择。结构化作品修改时保留已有 deck 中未要求变更的内容。旧 HTML 幻灯片仍可沿用原导出器。

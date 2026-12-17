@@ -22,7 +22,10 @@ export type Activity = {
 };
 export type Progress = { draft?: string; summary?: string; results?: Asset[] };
 export type ArtifactFormat = "html" | "pptx" | "docx";
+export type {DeckSpec,DeckSlide,DeckTheme} from "./deck.js";
+import type {DeckSpec} from "./deck.js";
 export type Version = {
+  deck?:DeckSpec;
   format?: ArtifactFormat;
   filename?: string;
   createdAt?: string;

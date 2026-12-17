@@ -1,6 +1,8 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { createRequire } from "node:module";
 import {exportTheme} from "./artifact/export-theme.js";
+import type {DeckSpec,Asset} from "@atoms/contracts";
+import {scenes,sceneImage} from "./artifact/deck.js";
 import {embeddedImage,contain,declarations,hexColor,type OfficeImage} from "./artifact/office-content.js";
 const PptxGenJS: typeof import("pptxgenjs").default = createRequire(
   import.meta.url,
@@ -164,4 +166,23 @@ export async function powerpoint(html: string) {
       compression: true,
     })) as Uint8Array,
   );
+}
+
+export async function powerpointDeck(spec:DeckSpec,assets:Asset[]){
+ const deck=new PptxGenJS();deck.layout="LAYOUT_WIDE";deck.author="Forma";deck.title=spec.title;
+ const scale=96;
+ for(const scene of scenes(spec,assets)){
+  const slide=deck.addSlide();slide.background={color:scene.background};
+  for(const el of scene.elements){
+   const box={x:el.x/scale,y:el.y/scale,w:el.w/scale,h:el.h/scale};
+   if(el.kind==="rect")slide.addShape(deck.ShapeType.rect,{...box,fill:{color:el.color},line:{transparency:100}});
+   else if(el.kind==="text")slide.addText(el.text,{...box,fontFace:"Microsoft YaHei",fontSize:el.size*.75,color:el.color,bold:el.bold,align:el.align??"left",valign:"top",margin:0,fit:"shrink",breakLine:false});
+   else{
+    const image=sceneImage(el.id,assets);
+    if(image){const size=contain(image,box.w,box.h);slide.addImage({data:image.uri,x:box.x+(box.w-size.width)/2,y:box.y+(box.h-size.height)/2,w:size.width,h:size.height,altText:el.alt});}
+    else slide.addText(el.alt||"配图暂不可用",{...box,color:"777777",fontSize:16,align:"center",valign:"mid"});
+   }
+  }
+ }
+ return Buffer.from(await deck.write({outputType:"nodebuffer",compression:true}) as Uint8Array);
 }
