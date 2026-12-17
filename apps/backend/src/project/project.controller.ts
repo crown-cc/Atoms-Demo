@@ -1,3 +1,5 @@
+import {viteScaffold} from "../artifact/react-project.js";
+import { projectZip } from "../artifact/web-project.js";
 import { Controller, Get, Post, Req, Res, Body, Param, BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
@@ -23,6 +25,10 @@ export class ProjectController {
     return { ok: true };
   }
   @Get("capabilities") capabilities() { return capabilities(); }
+  @Get("web-project/scaffold")
+  scaffold() {
+    return Object.entries(viteScaffold()).map(([path,content])=>({path,content}));
+  }
   @Get("presets") presets() {
     return presets;
   }
@@ -55,6 +61,13 @@ export class ProjectController {
       await save(p, key, p.run!);
     }
     return p;
+  }
+  @Get("projects/:id/versions/:version/project.zip")
+  async source(@Req() req: Request, @Res() res: Response, @Param("id") id:string, @Param("version") version:string) {
+    const project = await read(id,owner(req));
+    const artifact = project.versions[Number(version)-1];
+    if (!/^[1-9]\d*$/.test(version) || !artifact?.files) throw new NotFoundException();
+    res.set("Content-Disposition",attachment(filenameFor(artifact,project.title,"zip"))).type("application/zip").send(await projectZip(artifact,id));
   }
   @Get("projects/:id/versions/:version/slides.pptx")
   async slides(

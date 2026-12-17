@@ -2,7 +2,7 @@ import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { createRequire } from "node:module";
 import {exportTheme} from "./artifact/export-theme.js";
 import type {DeckSpec,Asset} from "@atoms/contracts";
-import {scenes,sceneImage} from "./artifact/deck.js";
+import {scenes,sceneImage,deckFont,lineHeight} from "./artifact/deck.js";
 import {embeddedImage,contain,declarations,hexColor,type OfficeImage} from "./artifact/office-content.js";
 const PptxGenJS: typeof import("pptxgenjs").default = createRequire(
   import.meta.url,
@@ -176,7 +176,7 @@ export async function powerpointDeck(spec:DeckSpec,assets:Asset[]){
   for(const el of scene.elements){
    const box={x:el.x/scale,y:el.y/scale,w:el.w/scale,h:el.h/scale};
    if(el.kind==="rect")slide.addShape(deck.ShapeType.rect,{...box,fill:{color:el.color},line:{transparency:100}});
-   else if(el.kind==="text")slide.addText(el.text,{...box,fontFace:"Microsoft YaHei",fontSize:el.size*.75,color:el.color,bold:el.bold,align:el.align??"left",valign:"top",margin:0,fit:"shrink",breakLine:false});
+   else if(el.kind==="text")slide.addText(el.text,{...box,fontFace:deckFont,lang:"zh-CN",fontSize:el.size*.75,color:el.color,bold:el.bold,align:el.align??"left",valign:"top",margin:0,wrap:false,lineSpacing:el.size*.75*lineHeight,paraSpaceBefore:0,paraSpaceAfter:0});
    else{
     const image=sceneImage(el.id,assets);
     if(image){const size=contain(image,box.w,box.h);slide.addImage({data:image.uri,x:box.x+(box.w-size.width)/2,y:box.y+(box.h-size.height)/2,w:size.width,h:size.height,altText:el.alt});}

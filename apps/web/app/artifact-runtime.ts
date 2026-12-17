@@ -43,7 +43,7 @@ addEventListener("click",event=>{
 addEventListener("error",()=>send("error"))
 addEventListener("unhandledrejection",()=>send("error"))
 addEventListener("DOMContentLoaded",()=>{const images=${JSON.stringify(Object.fromEntries(v.assets.filter((a) => a.image).map((a) => [a.id, a.image]))).replaceAll("<", "\\u003c")};
-const photos=Array.from(document.querySelectorAll("img[data-asset-id]"))
+const loaded=new WeakMap()
 const failedImage=img=>{
  if(img.dataset.formaImageFailed)return
  img.dataset.formaImageFailed="1"
@@ -53,7 +53,10 @@ const failedImage=img=>{
  img.after(note)
  send("image")
 }
-photos.forEach(img=>{
+function loadPhotos(){
+document.querySelectorAll("img[data-asset-id]").forEach(img=>{
+ if(loaded.get(img)===img.dataset.assetId)return
+ loaded.set(img,img.dataset.assetId)
  img.loading="eager"
  let timer=setTimeout(()=>failedImage(img),8500)
  img.addEventListener("load",()=>{clearTimeout(timer);if(!img.naturalWidth)failedImage(img)},{once:true})
@@ -62,6 +65,9 @@ photos.forEach(img=>{
  if(src)img.src=src
  else{clearTimeout(timer);failedImage(img)}
 })
+}
+loadPhotos()
+new MutationObserver(loadPhotos).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["data-asset-id"]})
 // DOM/script startup, not remote image availability, determines artifact readiness.
 setTimeout(()=>send("ready"),350)
 })

@@ -31,7 +31,7 @@ import {
   Sources,
 } from "./workspace";
 import { ArtifactWorkspace, type WorkspaceMode } from "./artifact-workspace";
-import {artifactName} from "./artifact-format";
+import {artifactName,artifactFormat} from "./artifact-format";
 import {FormaMark} from "./brand";
 import { ActivityTimeline } from "./activity";
 import { ActionDialog } from "./action-dialog";
@@ -74,7 +74,7 @@ export default function Home() {
     [compact, narrow] = useState(false);
   const searchField = useRef<HTMLInputElement>(null);
   const [model, choose] = useState<Model>("deepseek-flash"),
-    [effort, think] = useState<Effort>("high"),
+    [effort, think] = useState<Effort>("low"),
     [filter, search] = useState(""),
     [menu, expand] = useState(""),
     [panel, view] = useState<boolean>();
@@ -250,11 +250,11 @@ export default function Home() {
       if (selected.current !== id) return;
       updateProject(loaded);
       if (loaded.model) choose(loaded.model);
-      think(loaded.effort || "off");
+      think(loaded.effort ?? "low");
       view(undefined);
       setActivityId(undefined);
       setReasoningPreview(undefined);
-      setWorkspaceMode(loaded.versions.length?"preview":"activity");
+      setWorkspaceMode(loaded.status==="running" && loaded.progress?.workspace ? "source" : loaded.versions.length?"preview":"activity");
       input("");setFiles([]);
       location.hash = id;
       if (innerWidth <= 1080) toggle(false);
@@ -355,7 +355,7 @@ export default function Home() {
             if (streamRun && streamRun !== event.run) continue;
             streamRun = event.run;
             if (prev.run !== project.run && prev.run !== streamRun) continue;
-            updateProject({ ...prev, run: streamRun });
+            updateProject({ ...prev, run: streamRun, progress: undefined });
             continue;
           }
           if (!streamRun || prev.run !== streamRun || (event.runId && event.runId !== streamRun)) continue;
@@ -374,12 +374,19 @@ export default function Home() {
             const index=items.findIndex(a=>a.id===activity.id);
             if(index<0)items.push(activity);else items[index]=activity;
             updateProject({...prev,activity:items});
-          } else if (event.patch)
+          } else if (event.patch) {
+            const nextWorkspace=event.patch.workspace;
+            const currentPath=nextWorkspace?.writing?.path??nextWorkspace?.activePath;
+            const previousPath=prev.progress?.workspace?.writing?.path??prev.progress?.workspace?.activePath;
+            if(isCurrent() && ((currentPath && currentPath!==previousPath) || (nextWorkspace?.files.length && !prev.progress?.workspace))){
+              setWorkspaceMode("source");
+              view(true);
+            }
             updateProject({
               ...prev,
               progress: { ...prev.progress, ...event.patch },
             });
-          else if (typeof event.text === "string") updateProject({ ...prev, steps: [...prev.steps, event.text] });
+          } else if (typeof event.text === "string") updateProject({ ...prev, steps: [...prev.steps, event.text] });
         }
       }
     } catch (e) {
@@ -727,7 +734,7 @@ export default function Home() {
                       {!(p.question && i===p.history.length-1)&&<p className={m.role}>{m.text}</p>}
                       {m.attachments?.length ? <small>附件 · {m.attachments.map(file => file.name).join("、")}</small> : null}
                       {m.version && p.versions[m.version-1] && <button className="artifact versionCard" onClick={()=>openVersion(m.version===p.versions.length?-1:m.version!-1)}>
-                        <GalleryVerticalEnd size={20}/><span><b>{artifactName(p.versions[m.version-1],p,"html")}</b><small>HTML · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
+                        <GalleryVerticalEnd size={20}/><span><b>{artifactName(p.versions[m.version-1],p)}</b><small>{p.versions[m.version-1].files?.length?"工程 ZIP":artifactFormat(p.versions[m.version-1],p).toUpperCase()} · 版本 {m.version}</small></span><ArrowUpRight size={16}/>
                       </button>}
                     </div>
                   ))}
@@ -744,7 +751,7 @@ export default function Home() {
                     />
                   ) : (
                     <>
-                      {tracking && (running || !!p.candidate || p.history.at(-1)?.text!==p.status) && (
+                      {tracking && (running || !!p.candidate || p.history.at(-1)?.text!==p.status) && p.status!=="已停止" && (
                         <div className="taskStatus" role="status">
                           {p.candidate
                             ? "正在检查预览…"
@@ -758,13 +765,13 @@ export default function Home() {
                         <button className={"artifact versionCard " + ((ver === i || (ver === -1 && i === p.versions.length - 1)) ? "selectedVersion" : "")}
                           key={i} onClick={() => openVersion(i === p.versions.length - 1 ? -1 : i)}>
                           <GalleryVerticalEnd size={22} />
-                          <span><b>{artifactName(artifact,p,"html")} · v{i + 1}</b><small>{artifact.summary}</small></span>
+                          <span><b>{artifactName(artifact,p)} · v{i + 1}</b><small>{artifact.summary}</small></span>
                           <ArrowUpRight size={16} />
                         </button>
                       ))}
                       {!!v?.assets.length && <details className="trace"><summary>参考资料</summary><Sources assets={v.assets}/></details>}
                       {tracking && !running && !p.candidate && (
-                        <div className="choices">{p.failedDraft&&<button onClick={()=>void act(p,"retryDraft")}>继续修复草稿</button>}<button onClick={retry}>重新生成</button></div>
+                        <div className={p.status==="已停止"?"stoppedRun":"choices"}>{p.status==="已停止"&&<span role="status">已停止</span>}{p.failedDraft&&<button onClick={()=>void act(p,"retryDraft")}>继续修复草稿</button>}<button onClick={retry}>重新生成</button></div>
                       )}
                     </>
                   )}

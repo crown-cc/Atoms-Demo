@@ -15,7 +15,7 @@ export function contextFor(p: Project, base?: Project["candidate"]) {
     plan: p.plan,
     task:p.task,
     current: base && {
-      ...(base.deck?{deck:base.deck}:{html:base.html}),
+      ...(base.deck?{deck:base.deck}:base.files?{files:base.files}:{html:base.html}),
       summary: base.summary,
       format:base.format,
       assets: base.assets.map(({ id, title, image }) => ({

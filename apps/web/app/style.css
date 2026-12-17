@@ -630,33 +630,7 @@ button.primary {
   margin-top: 10px;
 }
 
-.work > .sourceToolbar,
-.sourceToolbar span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.work > .sourceToolbar {
-  flex: none;
-  padding: 4px 12px;
-  border-bottom: 1px solid #e9e9e9;
-  background: #fafafa;
-}
-.sourceToolbar span {
-  font:
-    13px ui-monospace,
-    monospace;
-  white-space: nowrap;
-}
-.sourceToolbar small {
-  margin-left: auto;
-  font-size: 12px;
-}
-.sourceToolbar a {
-  text-decoration: none;
-  white-space: nowrap;
-}
-.work > .sourceEditor {
+.sourcePane > .sourceEditor {
   display: flex;
   flex: 1;
   min-height: 0;
@@ -982,3 +956,53 @@ aside .brand { font-size: 22px; font-weight: 750; letter-spacing: -.8px; }
 .actionDialogError { color: #a32c27; font-size: 13px; }
 
 .attachedFiles{display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px}.attachedFiles span{display:inline-flex;align-items:center;gap:5px;border:1px solid #e3e3e0;border-radius:8px;padding:5px 8px;font-size:12px;max-width:100%;overflow-wrap:anywhere}.attachedFiles button{display:grid;place-items:center;padding:2px;background:none;border:0;cursor:pointer}
+
+
+.sourceSpace,.sourcePane,.sourceTabs,.sourceTools,.openFiles,.openFiles>div,.sourceFiles,.sourceFiles label,.sourceTabs a,.sourceTree button,.sourceTree summary{display:flex;min-width:0;align-items:center}
+.sourceSpace,.sourcePane,.sourceFiles{align-items:stretch;min-height:0;overflow:hidden}
+.sourceSpace,.sourcePane,.openFiles{flex:1}
+.sourcePane,.sourceFiles{flex-direction:column}
+.sourceFiles{width:clamp(164px,24%,256px);border-right:1px solid #e4e5eb;background:#fafafc}
+.sourceFiles label{margin:10px;padding:0 8px;gap:6px;background:white;border:1px solid #dedfe6;border-radius:7px;color:#747885}
+.sourceFiles input{font-size:13px;min-width:0;width:100%;padding:7px 0;border:0;background:transparent}
+.sourceTree{overflow:auto;padding:0 7px 12px;font-size:13px;color:#484955}
+.sourceTree details>div{padding-left:11px;margin-left:8px;border-left:1px solid #e6e7ec}
+.sourceTree summary,.sourceTree button{gap:6px;padding:7px 5px;cursor:pointer;white-space:nowrap;border-radius:6px;width:100%;font:inherit}
+.sourceTree summary::-webkit-details-marker{display:none}
+.sourceTree details[open]>summary svg:first-child{transform:rotate(90deg)}
+.sourceTree button svg{flex:none;color:#64728e}
+.sourceTree button:hover,.sourceTree summary:hover{background:#eeeef3}
+.sourceTree button[aria-current]{background:#e6e9ff;color:#343fb1}
+.sourceTree button span,.sourceTools span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sourceTabs,.sourceTools{flex:none;height:43px;padding:0 9px;gap:6px;border-bottom:1px solid #e6e7ec;font-size:12px}
+.sourceTabs{background:#f6f7fa}
+.openFiles{overflow-x:auto;height:100%;scrollbar-width:thin}
+.openFiles>div{flex:none;height:100%;padding:0 6px;border-right:1px solid #e6e7ec}
+.openFiles button{display:flex;align-items:center;padding:4px;font:13px ui-monospace,monospace}
+.openFiles .selectedFile{background:white;box-shadow:inset 0 2px #505bd8}
+.sourceSpace a{display:flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;padding:5px}
+.sourceTools{height:35px;color:#636776}
+.sourceTools span:first-child{margin-right:auto}
+.sourceTools small{white-space:nowrap}
+.sourceTools button[aria-pressed=true]{background:#eef0ff;color:#4853bb}
+.workspaceNav{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.workspaceNav .workTab{height:100%;flex:none}
+@media(max-width:740px){.workspaceNav .workTab svg{display:none}.workspaceToolbar{overflow-x:auto}.sourceSpace{flex-direction:column}.sourceFiles{width:100%;max-height:35%;border-bottom:1px solid #ddd}.sourceTabs a{font-size:11px}}
+
+.shareSource,.publicSourceBar{display:flex;align-items:center;gap:8px;font-size:14px}
+.shareSource{margin:16px 0;cursor:pointer}
+.shareSource input{width:16px;height:16px;accent-color:#4654db}
+.publicSourceBar{padding:6px 12px;border-bottom:1px solid #eee}
+.publicSourceBar button[aria-pressed=true]{background:#eef0ff;color:#343fb1}
+.publicSourceBar small{margin-left:auto}
+
+.stoppedRun{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;padding:7px 8px 7px 11px;width:fit-content;border:1px solid #e7e7eb;border-radius:10px;background:#fafafc}
+.stoppedRun [role=status]{display:inline-flex;align-items:center;gap:7px;margin-right:4px;font-size:13px;color:#565965}
+.stoppedRun [role=status]::before{content:"";width:7px;height:7px;border-radius:2px;background:#848894}
+.stoppedRun button{padding:5px 9px;border:1px solid #e1e2e9;border-radius:6px;background:#fff;font-size:12px;font-weight:600}
+.stoppedRun button:hover{background:#eeeff8}
+
+.sourceSpace,.sourcePane,.sourcePane > .sourceEditor{flex:1 1 0;min-height:0;min-width:0}
+.sourcePane > .sourceEditor{overscroll-behavior:contain;scrollbar-gutter:stable;overflow:auto}
+.followCode{white-space:nowrap;font-size:12px;padding:4px 7px}
+.followCode[aria-pressed=true]{background:#eef0ff;color:#4853bb}

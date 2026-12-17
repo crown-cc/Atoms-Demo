@@ -13,10 +13,10 @@ test("catalog exposes distinct skills and tools; registry follows runtime policy
  for(const name of Object.keys(r.tools))assert.ok(catalog.tools.some(t=>t.id===name));
  assert.ok(r.activeTools(0).includes("loadSkill"));
  assert.ok(r.activeTools(0).includes("getIcons"));
- assert.deepEqual(r.activeTools(100),["generateHtml","generateSlides"]);
+ assert.deepEqual(r.activeTools(100),["generateHtml","stageFile","finishProject","generateSlides"]);
  const base:Version={html:"<!doctype html><html></html>",summary:"",assets:[]};
  const repair=createEngineerTools(project,base,[],new AbortController().signal,()=>{},undefined,true);
- assert.deepEqual(repair.activeTools(0),["generateHtml","patchHtml"]);
+ assert.deepEqual(repair.activeTools(0),["generateHtml","stageFile","finishProject","patchHtml"]);
 });
 test("trusted skills load on demand without changing baseline checks",()=>{
  assert.match(loadSkill("frontend-design"),/视觉方向/);
@@ -53,7 +53,8 @@ test("office tasks use bundled format guidance without a separate skill tool cal
  const slide={...project,task:{id:"slides" as const,name:"幻灯片"}};
  const active=(p:Project)=>createEngineerTools(p,undefined,[],new AbortController().signal,()=>{},undefined,false).activeTools(0);
  for(const task of [doc,slide]) {
-   assert.ok(active(task).includes("generateHtml"));
+   assert.equal(active(task).includes("generateHtml"),task===doc);
+   assert.equal(active(task).includes("generateSlides"),task===slide);
    assert.ok(active(task).includes("searchWeb"));
    assert.ok(!active(task).includes("loadSkill"));
  }

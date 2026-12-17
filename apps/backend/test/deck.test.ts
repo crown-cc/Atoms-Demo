@@ -39,3 +39,19 @@ test("structured versions cannot be patched as unrelated HTML",async()=>{
  const result=await tools.patchHtml.execute!({summary:"改色",edits:[{before:"F7F9FC",after:"FFFFFF"}]},{toolCallId:"patch",messages:[]});
  assert.match(String(result),/generateSlides/);assert.equal(p.candidate,undefined);
 });
+
+test("preview and editable PPTX share line breaks and image fallback",async()=>{
+ const title="同一份内容在预览和下载后应当使用相同的断行方式".repeat(2);
+ const deck:DeckSpec={title:"测试",theme:"dark",slides:[{layout:"image-text",title,imageId:"web",imageAlt:"配图说明"}]};
+ const assets=[{id:"web",image:"https://example.org/a.jpg",title:"photo",url:""}];
+ const html=deckHtml(deck,assets);
+ const zip=await JSZip.loadAsync(await powerpointDeck(deck,assets));
+ const xml=await zip.file("ppt/slides/slide1.xml")!.async("string");
+ const heading=scenes(deck,assets)[0].elements.find(el=>el.kind==="text"&&el.text.includes("\n"));
+ assert.ok(heading?.kind==="text");
+ assert.ok(html.includes(heading.text));
+ for(const line of heading.text.split("\n"))assert.ok(xml.includes("<a:t>"+line+"</a:t>"));
+ assert.match(xml,/wrap="none"/);
+ assert.match(html,/配图说明/);
+ assert.match(xml,/配图说明/);
+});

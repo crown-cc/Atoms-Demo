@@ -35,6 +35,24 @@ type Photo=Box&{kind:"image";id:string;alt:string};
 export type Element=Text|Shape|Photo;
 export type Scene={background:string;elements:Element[]};
 export const W=1280,H=720;
+export const deckFont="PingFang SC", lineHeight=1.18;
+// Resolve line breaks once so browser and Office do not reflow independently.
+function wrapText(value:string,width:number,size:number){
+ const result:string[]=[];
+ for(const paragraph of value.split("\n")){
+  let line="",used=0;
+  for(const token of paragraph.match(/[a-zA-Z0-9]+|./gu)??[]){
+   const units=(part:string)=>Array.from(part).reduce((sum,c)=>sum+(/[MW@]/.test(c)?1:/[\u0000-\u00ff]/.test(c)?.65:1),0)*size;
+   for(const part of units(token)>width?Array.from(token):[token]){
+    const length=units(part);
+    if(line&&used+length>width){result.push(line);line="";used=0;}
+    line+=part;used+=length;
+   }
+  }
+  result.push(line);
+ }
+ return result;
+}
 export function scenes(deck:DeckSpec,assets:Asset[]=[]):Scene[]{
  const t=themes[deck.theme];
  return deck.slides.map((s,index)=>{
@@ -43,10 +61,13 @@ export function scenes(deck:DeckSpec,assets:Asset[]=[]):Scene[]{
   const text=(value:string,x:number,y:number,w:number,h:number,size=25,color=t.fg,bold=false,align:Text["align"]="left")=>{
    if(!value)return;
    if(w<=0||h<=0)throw Error("第 "+(index+1)+" 页文字空间不足，请调整版式");
-   const lines=(font:number)=>value.split("\n").reduce((sum,line)=>sum+Math.max(1,Math.ceil(Array.from(line).reduce((n,c)=>n+(/[\u0000-\u00ff]/.test(c)?.62:1),0)*font/w)),0);
-   while(size>12&&lines(size)*size*1.18>h)size=Math.max(12,size-1);
-   if(lines(size)*size*1.18>h)throw Error("第 "+(index+1)+" 页内容超出版面，请精简或调整布局");
-   e.push({kind:"text",text:value,x,y,w,h,size,color,bold,align});
+   let lines=wrapText(value,w,size);
+   while(size>12&&lines.length*size*lineHeight>h){
+    size=Math.max(12,size-1);
+    lines=wrapText(value,w,size);
+   }
+   if(lines.length*size*lineHeight>h)throw Error("第 "+(index+1)+" 页内容超出版面，请精简或调整布局");
+   e.push({kind:"text",text:lines.join("\n"),x,y,w,h,size,color,bold,align});
   };
   const items=s.items??[];
   const cover=s.layout==="cover"||s.layout==="closing";
@@ -71,7 +92,7 @@ export function scenes(deck:DeckSpec,assets:Asset[]=[]):Scene[]{
   }
   if(s.layout==="image-text"&&s.imageId){
    blocks(items,62,y,540,bottom-y,1);
-   if(assets.some(a=>a.id===s.imageId&&a.image))e.push({kind:"image",id:s.imageId,alt:s.imageAlt??"",x:630,y,w:588,h:bottom-y});
+   if(sceneImage(s.imageId,assets))e.push({kind:"image",id:s.imageId,alt:s.imageAlt??"",x:630,y,w:588,h:bottom-y});
    else{text(s.imageAlt||"配图待补充",630,y,588,bottom-y,20,t.fg,false,"center");}
   }else if(s.layout==="chart"&&s.chart&&s.chart.labels.length===s.chart.values.length&&s.chart.values.length){
    const {labels,values,unit}=s.chart;
@@ -109,9 +130,9 @@ export function deckHtml(deck:DeckSpec,assets:Asset[]=[]){
   const pos='position:absolute;left:'+el.x+'px;top:'+el.y+'px;width:'+el.w+'px;height:'+el.h+'px;';
   if(el.kind==="rect")return '<div style="'+pos+'background:#'+el.color+'"></div>';
   if(el.kind==="image")return '<img data-asset-id="'+esc(el.id)+'" alt="'+esc(el.alt)+'" style="'+pos+'object-fit:contain">';
-  return '<div style="'+pos+'color:#'+el.color+';font-size:'+el.size+'px;font-weight:'+(el.bold?700:400)+';text-align:'+(el.align??"left")+';line-height:1.18;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden">'+esc(el.text)+'</div>';
+  return '<div style="'+pos+'color:#'+el.color+';font-size:'+el.size+'px;font-weight:'+(el.bold?700:400)+';text-align:'+(el.align??"left")+';line-height:'+lineHeight+';white-space:pre;overflow:hidden">'+esc(el.text)+'</div>';
  }).join("")+'</div></section>').join("");
- return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(deck.title)+'</title><style>*{box-sizing:border-box}body{margin:0;background:#24262b;font-family:"Microsoft YaHei",Arial,sans-serif}main{height:calc(100dvh - 56px);display:grid;place-items:center;overflow:hidden}section{position:relative;width:min(100vw,calc((100dvh - 56px)*16/9));aspect-ratio:16/9;overflow:hidden}section[hidden]{display:none}.canvas{width:1280px;height:720px;transform-origin:top left;position:absolute}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}nav{height:56px;display:flex;gap:18px;align-items:center;justify-content:center;color:white}button{padding:8px 18px;border:0;border-radius:7px;cursor:pointer}button:disabled{opacity:.4;cursor:default}@media print{body{background:white}main{display:block;height:auto;overflow:visible}section,section[hidden]{display:block;width:100%;break-after:page;aspect-ratio:16/9}nav{display:none}}</style></head><body><main>'+pages+'</main><nav><button id="prev">上一页</button><span id="count"></span><button id="next">下一页</button></nav><script>(()=>{const pages=[...document.querySelectorAll("section[data-slide]")];let i=0;const prev=document.getElementById("prev"),next=document.getElementById("next"),count=document.getElementById("count");function resize(){pages.forEach(p=>{if(!p.hidden)p.firstElementChild.style.transform="scale("+p.clientWidth/1280+")"})}function show(n){i=Math.max(0,Math.min(pages.length-1,n));pages.forEach((p,j)=>p.hidden=i!==j);prev.disabled=i===0;next.disabled=i===pages.length-1;count.textContent=(i+1)+" / "+pages.length;resize()}prev.onclick=()=>show(i-1);next.onclick=()=>show(i+1);addEventListener("keydown",e=>{if(e.key==="ArrowRight")show(i+1);if(e.key==="ArrowLeft")show(i-1)});addEventListener("resize",resize);show(0)})();</script></body></html>';
+ return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(deck.title)+'</title><style>*{box-sizing:border-box}body{margin:0;background:#24262b;font-family:"'+deckFont+'","Microsoft YaHei",Arial,sans-serif}main{height:calc(100dvh - 56px);display:grid;place-items:center;overflow:hidden}section{position:relative;width:min(100vw,calc((100dvh - 56px)*16/9));aspect-ratio:16/9;overflow:hidden}section[hidden]{display:none}.canvas{width:1280px;height:720px;transform-origin:top left;position:absolute}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}nav{height:56px;display:flex;gap:18px;align-items:center;justify-content:center;color:white}button{padding:8px 18px;border:0;border-radius:7px;cursor:pointer}button:disabled{opacity:.4;cursor:default}@media print{body{background:white}main{display:block;height:auto;overflow:visible}section,section[hidden]{display:block;width:100%;break-after:page;aspect-ratio:16/9}nav{display:none}}</style></head><body><main>'+pages+'</main><nav><button id="prev">上一页</button><span id="count"></span><button id="next">下一页</button></nav><script>(()=>{const pages=[...document.querySelectorAll("section[data-slide]")];let i=0;const prev=document.getElementById("prev"),next=document.getElementById("next"),count=document.getElementById("count");function resize(){pages.forEach(p=>{if(!p.hidden)p.firstElementChild.style.transform="scale("+p.clientWidth/1280+")"})}function show(n){i=Math.max(0,Math.min(pages.length-1,n));pages.forEach((p,j)=>p.hidden=i!==j);prev.disabled=i===0;next.disabled=i===pages.length-1;count.textContent=(i+1)+" / "+pages.length;resize()}prev.onclick=()=>show(i-1);next.onclick=()=>show(i+1);addEventListener("keydown",e=>{if(e.key==="ArrowRight")show(i+1);if(e.key==="ArrowLeft")show(i-1)});addEventListener("resize",resize);show(0)})();</script></body></html>';
 }
 export function sceneImage(id:string,assets:Asset[]){
  const a=assets.find(a=>a.id===id&&a.image?.startsWith("data:image/"));

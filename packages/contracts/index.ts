@@ -21,12 +21,13 @@ export type Activity = {
   input?: unknown; result?: unknown; summary?: string;
   reasoningText?: string;
 };
-export type Progress = { draft?: string; summary?: string; results?: Asset[] };
+export type Progress = { workspace?: {files:NonNullable<Version["files"]>; activePath?:string; writing?: {path:string;content:string}}; draft?: string; summary?: string; results?: Asset[] };
 export type ArtifactFormat = "html" | "pptx" | "docx";
 export type {DeckSpec,DeckSlide,DeckTheme} from "./deck.js";
 import type {DeckSpec} from "./deck.js";
 export type Version = {
   deck?:DeckSpec;
+  files?: {path:string;content:string}[];
   format?: ArtifactFormat;
   filename?: string;
   createdAt?: string;

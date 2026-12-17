@@ -17,7 +17,9 @@ export const toolCatalog = [
  {id:"readAttachment",name:"读取附件",description:"按范围读取当前项目的文本资料",category:"knowledge"},
  {id:"getIcons",name:"SVG 图标",description:"批量返回本地矢量图标",category:"utility"},
  {id:"generateSlides",name:"生成幻灯片",description:"共享布局引擎生成 HTML 与可编辑 PPTX",category:"artifact"},
- {id:"generateHtml",name:"生成 HTML",description:"构建和校验完整单文件应用",category:"artifact"},
+ {id:"stageFile",name:"写入工程文件",description:"逐个写入 React 源码",category:"artifact"},
+ {id:"finishProject",name:"校验工程",description:"编译并验证已写入的工程",category:"artifact"},
+ {id:"generateHtml",name:"生成 HTML",description:"构建并校验多文件网页工程",category:"artifact"},
  {id:"patchHtml",name:"修改 HTML",description:"精准替换已有应用代码",category:"artifact"},
 ] as const;
 export function capabilities(){return {tools:toolCatalog,skills:skillCatalog};}
@@ -25,19 +27,22 @@ export function createEngineerTools(p:Project,base:Project["candidate"],assets:A
  const policy=limits();
  const research=createResearchTools(assets,signal,step,update);
  const office=p.task?.id==="document" || p.task?.id==="slides";
- const artifact=createArtifactTools(p,base,assets,step);
+ const artifact=createArtifactTools(p,base,assets,step,workspace=>update?.({workspace}));
  const tools={
   askUser:clarificationTool(p,repair),
   searchWeb:research.searchWeb,searchImages:research.searchImages,
+  stageFile:artifact.stageFile,finishProject:artifact.finishProject,
   generateHtml:artifact.generateHtml,generateSlides:artifact.generateSlides,patchHtml:artifact.patchHtml,
   readAttachment:readAttachmentTool(p,signal),
   ...createUtilityTools(),
  };
  type Name=keyof typeof tools;
  function activeTools(stepNumber:number):Name[] {
-  const names:Name[]=["generateHtml"];
-  if(p.task?.id==="slides"||base?.format==="pptx"||(!p.task&&!repair))names.push("generateSlides");
-  if(!base?.deck&&(artifact.canPatchDraft||(base&&artifact.writes===0)))names.push("patchHtml");
+  const slides=p.task?.id==="slides"||base?.format==="pptx"||!!base?.deck;
+  const names:Name[]=slides?[]:["generateHtml"];
+  if(!slides && p.task?.id!=="document" && base?.format!=="docx")names.push("stageFile","finishProject");
+  if(slides||(!p.task&&!repair))names.push("generateSlides");
+  if(!slides&&(artifact.canPatchDraft||(base&&artifact.writes===0)))names.push("patchHtml");
   if(repair||artifact.writes>0||stepNumber>=Math.max(0,policy.maxSteps-policy.maxWrites))return names;
   if(base||p.history.filter(m=>m.role==="assistant").length<2)names.push("askUser");
   if(research.searches<policy.maxSearches)names.push("searchWeb","searchImages");
@@ -49,5 +54,5 @@ export function createEngineerTools(p:Project,base:Project["candidate"],assets:A
   if(p.task?.id!=="document") names.push("getIcons");
   return names;
  }
- return {tools,activeTools,get writes(){return artifact.writes},get failure(){return artifact.failure}};
+ return {tools,activeTools,finalizeProject:artifact.finalizeProject,workspaceFiles:artifact.workspaceFiles,patchPreview:artifact.patchPreview,get staged(){return artifact.staged},get writes(){return artifact.writes},get failure(){return artifact.failure}};
 }

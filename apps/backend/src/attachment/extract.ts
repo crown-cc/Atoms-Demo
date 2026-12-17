@@ -13,8 +13,8 @@ function decodeXml(s:string){
 function xmlText(xml:string,tag:string){return [...xml.matchAll(new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+tag+">","g"))].map(m=>decodeXml(m[1].replace(/<[^>]*>/g,""))).join("");}
 async function zipText(zip:JSZip,name:string,quota:{left:number}){
  const item=zip.file(name);if(!item)return "";
- // JSZip returns a legacy readable stream; its internal stream helper supports bounded consumption.
- const stream=item.internalStream("nodebuffer");const chunks:Buffer[]=[];
+ // JSZip returns a legacy readable stream; consume data events to enforce the quota.
+ const stream=item.nodeStream("nodebuffer");const chunks:Buffer[]=[];
  return new Promise<string>((resolve,reject)=>{
   let done=false;
   stream.on("data",(chunk:Uint8Array)=>{
