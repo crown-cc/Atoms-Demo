@@ -18,6 +18,12 @@ services:
       interval: 3s
       timeout: 3s
       retries: 15
+  attachments-init:
+    image: atoms-demo-api:local
+    user: root
+    restart: "no"
+    command: ["chown", "-R", "node:node", "/var/lib/forma/attachments"]
+    volumes: [attachments:/var/lib/forma/attachments]
   api:
     <<: *common
     image: atoms-demo-api:local
@@ -31,6 +37,7 @@ services:
     volumes: [attachments:/var/lib/forma/attachments]
     depends_on:
       db: {condition: service_healthy}
+      attachments-init: {condition: service_completed_successfully}
   web:
     <<: *common
     image: atoms-demo-web:local

@@ -28,11 +28,10 @@ export function createResearchTools(assets: Asset[], signal: AbortSignal, step: 
         if (!image) searched = true;
 
         try {
-          const provider = (process.env.SEARCH_PROVIDER || "bocha").trim().toLowerCase();
           const endpoint = process.env.SEARCH_URL || "https://api.bochaai.com/v1/web-search";
           const key = process.env.SEARCH_API_KEY || process.env.BOCHA_API_KEY;
-          if(provider!=="bocha"||!key||!endpoint.startsWith("https://")) {
-            step("请检查 SEARCH_PROVIDER、SEARCH_URL 和 SEARCH_API_KEY");
+          if(!key||!endpoint.startsWith("https://")) {
+            step("请检查 SEARCH_URL 和 SEARCH_API_KEY");
             return "搜索未配置，不得虚构来源或图片";
           }
           let pending=cache.get(query);

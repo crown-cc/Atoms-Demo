@@ -67,7 +67,7 @@ export async function localExtract(name:string,bytes:Buffer):Promise<string|unde
 export async function recognize(name:string,mime:string,bytes:Buffer,signal?:AbortSignal){
  const explicit=process.env.DEEPSEEK_OCR_URL;
  const base=process.env.DEEPSEEK_BASE_URL;
- if(process.env.ATTACHMENT_OCR_ENABLED==="false"||(!explicit&&base&&!/^https:\/\/api\.deepseek\.com(?:\/|$)/.test(base))||!process.env.DEEPSEEK_API_KEY)throw Error("此附件需要 OCR，请配置 DEEPSEEK_OCR_URL 和模型服务密钥");
+ if((!explicit&&base&&!/^https:\/\/api\.deepseek\.com(?:\/|$)/.test(base))||!process.env.DEEPSEEK_API_KEY)throw Error("此附件需要 OCR，请配置 DEEPSEEK_OCR_URL 和模型服务密钥");
  const url=explicit||"https://api.deepseek.com/v1/tools/ocr";
  if(!url.startsWith("https://"))throw Error("OCR 服务需使用 HTTPS");
  const form=new FormData();form.append("purpose","text_recognition");form.append("file",new Blob([new Uint8Array(bytes)],{type:mime}),name);

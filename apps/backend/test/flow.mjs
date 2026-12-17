@@ -1,6 +1,10 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const attachmentDir=await mkdtemp(join(tmpdir(),"forma-flow-"));
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 const mock = createServer((_, res) => {
@@ -18,6 +22,9 @@ const api = spawn(process.execPath, ["dist/main.js"], {
   env: {
     ...process.env,
     PORT: "13901",
+    ATTACHMENT_LOCAL_DIR: attachmentDir,
+    SUPABASE_URL: "https://unused.invalid",
+    SUPABASE_ATTACHMENT_BUCKET: "unused",
     DEEPSEEK_API_KEY: "fixture",
     DEEPSEEK_BASE_URL: "http://127.0.0.1:" + mock.address().port,
   },
@@ -42,6 +49,12 @@ try {
   let p = await r.json();
   const path = "/" + p.id;
   assert.equal((await fetch(url + path)).status, 404);
+  const uploaded=await fetch(url+path+"/attachments",{method:"POST",headers:{cookie,"Content-Type":"application/octet-stream","X-File-Name":"private.txt"},body:"local-only attachment"});
+  assert.equal(uploaded.status,201);
+  const file=await uploaded.json();
+  assert.equal(await readFile(join(attachmentDir,p.id,file.id),"utf8"),"local-only attachment");
+  assert.equal((await fetch(url+path+"/attachments/"+file.id)).status,404);
+  assert.equal(await (await fetch(url+path+"/attachments/"+file.id,{headers:{cookie}})).text(),"local-only attachment");
   for (const ok of [true, false, true]) {
     const stream = await (
       await post(path + "/action", { run: p.run, text: "fixture", ...(p.versions.length===0?{attachments:[{name:"private.txt",content:"owner-only input"}]}:{}) })
@@ -93,10 +106,13 @@ try {
   assert.equal((await (await fetch(shareUrl)).json()).version,2);
   await post(path+"/unpublish",{});
   assert.equal((await fetch(shareUrl)).status,404);
+  assert.equal((await post(path+"/delete",{})).status,201);
+  await assert.rejects(readFile(join(attachmentDir,p.id,file.id)),{code:"ENOENT"});
   console.log(
     "PASS isolation, SSE, preview, failed edit, stale receipt, reload, publication",
   );
 } finally {
   api.kill();
   mock.close();
+  await rm(attachmentDir,{recursive:true,force:true});
 }

@@ -7,7 +7,7 @@
 使用 Node 22.14.0、pnpm 10.15.0 和独立 PostgreSQL 数据库。
 
 1. 在根目录执行 `pnpm install`。首次安装用 `createdb atoms_demo_local` 建库。
-2. 若尚未配置，将 apps/backend/.env.example 复制为同目录的 .env。按实际环境设置 DATABASE_URL、DEEPSEEK_API_KEY、SEARCH_PROVIDER=bocha、SEARCH_URL 和 SEARCH_API_KEY，密钥仅留在后端。默认使用 deepseek-flash。
+2. 若尚未配置，将 apps/backend/.env.example 复制为同目录的 .env。按实际环境设置 DATABASE_URL、DEEPSEEK_API_KEY（需要联网搜索时再配置 SEARCH_API_KEY），密钥仅留在后端。默认使用 deepseek-flash。
 3. 执行 `pnpm --filter @atoms/backend migration:run`，再执行 `pnpm dev`。浏览器打开 http://localhost:4000 ，本地 API 端口 3090。
 4. 从任务清单开始，生成后新增任务，刷新，再要求增加筛选。旅行攻略可测试澄清和检索。
 
@@ -31,7 +31,7 @@
 
 ## 独立主机部署
 
-使用独立主机与已解析域名。将服务端密钥和独立的 Supabase PostgreSQL 连接写入服务器 apps/backend/.env，保持 PORT=3090。根目录执行以下命令，先替换示例域名。
+使用独立主机与已解析域名。将服务端密钥和独立的 PostgreSQL 连接写入服务器 apps/backend/.env，保持 PORT=3090。根目录执行以下命令，先替换示例域名。
 
 ```sh
 export DOMAIN=demo.example.com
@@ -74,14 +74,14 @@ Backend entrypoint now bootstraps AppModule; project access, run lifecycle, publ
 
 Use `pnpm test` for backend regression cases. `test/flow.mjs` additionally checks public snapshot access, ownership, updating the stable URL, and revocation. Publication must be migrated and deployed before links work online.
 
-The public demo has configurable single-process generation quotas (`MAX_ACTIVE_RUNS`, `MAX_DAILY_RUNS`, `MAX_SESSION_DAILY_RUNS`). They count attempted runs, including repair, and reset on restart; they are not exact model billing limits.
+The public demo keeps a single-process concurrency guard (default 4; `MAX_ACTIVE_RUNS`). An optional global `MAX_DAILY_RUNS` is disabled when unset; there is no per-session daily quota. Counters reset on restart and are not billing-grade.
 
 ### Configurable runtime and execution details
 - Agent tool activity is emitted from the actual SDK stream and archived in assistant messages. The UI shows tool inputs, sanitized outputs, duration and status, not hidden chain-of-thought or raw HTML.
 - Search and skill selection no longer filter by hard-coded demo subject words. Presets remain optional examples and output-format hints; tools are available based on runtime budget.
 - Artifact names are derived from generated HTML titles with safe fallbacks. Public links may expire after 7 or 30 days, or remain until revoked.
 - Run database migrations when upgrading an existing database. Local tsx development also runs pending migrations automatically. A localhost link is not internet-accessible.
-- See `apps/backend/.env.example` for execution, search and artifact budget settings. `API_ORIGIN` optionally overrides Next.js's local API proxy target.
+- See `apps/backend/.env.example` for the minimal deployment configuration. Execution and attachment defaults live in `apps/backend/src/config/limits.ts`. `API_ORIGIN` optionally overrides Next.js's local API proxy target.
 
 ## 内置能力与测试范围
 
@@ -98,7 +98,7 @@ Presentation and Document are built-in, original format-specific guides automati
 Native export uses optional validated six-digit color metadata (forma:theme-background, forma:theme-foreground, forma:theme-accent). PPTX supports standard, cover, and explicit two-column layouts; DOCX uses A4, heading styles, basic bold/italic and repeated table headings. Existing artifacts without metadata use neutral defaults. Versions may declare a format (html/pptx/docx) through the existing generation tool, so explicitly requested Office outputs need not rely on a manually selected preset. No extra model call, dependency or database migration is required. PDF remains a browser-print/manual export workflow; no server-side PDF endpoint is advertised.
 
 ### Generation latency and validation
-The original model/effort defaults (high for new sessions) and execution budgets (8 steps, 4 search queries, 3 write attempts) are restored. Product planning uses the same selected model and effort. No application-level HTML byte limit or forced output-token limit is applied; obsolete MAX_ARTIFACT_BYTES, AGENT_MAX_OUTPUT_TOKENS and PLANNER_MAX_OUTPUT_TOKENS entries are ignored. Model/provider limits and existing deployment concurrency/rate/timeout controls still apply. HTML completeness, script syntax and sandbox safety checks remain. A complete failed draft is eligible for local patching. Independent searches can be submitted in a batch using additionalQueries, executed concurrently within the existing query budget, with in-flight requests shared by query. Model step telemetry reports real duration and available usage without exposing raw reasoning or prompts. No claim of a specific real-model latency is made without measurement.
+Execution defaults allow 24 steps, 8 search queries and 5 write attempts per loop. Product planning uses the same selected model and effort. No application-level HTML byte limit or forced output-token limit is applied; obsolete MAX_ARTIFACT_BYTES, AGENT_MAX_OUTPUT_TOKENS and PLANNER_MAX_OUTPUT_TOKENS entries are ignored. Model/provider limits and existing deployment concurrency/rate/timeout controls still apply. HTML completeness, script syntax and sandbox safety checks remain. A complete failed draft is eligible for local patching. Independent searches can be submitted in a batch using additionalQueries, executed concurrently within the existing query budget, with in-flight requests shared by query. Model step telemetry reports real duration and available usage without exposing raw reasoning or prompts. No claim of a specific real-model latency is made without measurement.
 
 ### Delivery labels and live execution
 HTML remains the visible, previewable artifact. Office requests offer explicit HTML and PPTX/DOCX downloads side by side, backed by the same version. Export is still on demand using the existing native Office exporter, not arbitrary HTML-to-Office visual conversion. Model round and reasoning phase events report first streamed output latency, duration, received chunks and usage when supplied by the provider. Private reasoning and raw HTML are not transmitted in execution details. Skills already in the baseline are not requested again in the generation prompt. Navigation guidance uses measured sticky header height and consistent scrollspy offsets rather than fixed offsets or a viewport-center observer. Existing generated application scripts are not silently rewritten.
@@ -106,9 +106,9 @@ HTML remains the visible, previewable artifact. Office requests offer explicit H
 The original Forma SVG mark lives in `apps/web/app/icon.svg` and is reused by the sidebar and assistant identity; Next serves it as favicon. No external image or font dependency.
 
 ### Experimental artifact-quality branch
-Office exports remain native and editable: inline raster images, per-slide color metadata, mixed inline DOCX text, basic text formatting and table spans are supported. Arbitrary web CSS is not an Office layout model; remote photos still require a separately secured asset ingestion path. Text attachments (TXT/MD/CSV/JSON) are validated and stored with the owner-only project; the model sees a short index and can read bounded ranges. The 48 KiB request allowance is for text uploads, not generated HTML. Failed drafts remain private, are not published, and may be repaired explicitly; normal successful runs do not call an additional reviewer.
+Office exports remain native and editable: inline raster images, per-slide color metadata, mixed inline DOCX text, basic text formatting and table spans are supported. Arbitrary web CSS is not an Office layout model; remote photos still require a separately secured asset ingestion path. Text attachments (TXT/MD/CSV/JSON) are validated and stored with the owner-only project; the model sees a short index and can read bounded ranges. Binary uploads use the dedicated attachment route, not the JSON request body. Failed drafts remain private, are not published, and may be repaired explicitly; normal successful runs do not call an additional reviewer.
 
-Office download resolves embedded image asset IDs from the saved version before conversion, so uploaded PNG/JPEG used in preview are included in the native exports. Remote URL fetching is deliberately not performed by the exporter. Set SUPABASE_ATTACHMENT_BUCKET to your own private bucket name at deployment; no bucket is created automatically. Original files remain owner-only. Upload limits are independently configurable and unrelated to generated HTML size or model input budget.
+Office download resolves embedded image asset IDs from the saved version before conversion, so uploaded PNG/JPEG used in preview are included in the native exports. Remote URL fetching is deliberately not performed by the exporter. Attachments now use only the local filesystem; Docker Compose mounts a persistent attachments volume at /var/lib/forma/attachments. Local development retains the existing temporary-directory default; use ATTACHMENT_LOCAL_DIR for a durable custom directory. Original files remain owner-only. Defaults are 64 MiB per file, 1 GiB per project, four uploads globally (one per project), and 32,000 characters per tool read. Existing objects stored remotely must be copied to local storage and their metadata updated, or uploaded again; disabling remote storage does not migrate or delete them. OCR still requires a compatible endpoint for formats without local extraction. Upload size is not a guarantee that a large file can be fully parsed within the host memory budget.
 
 ### Structured presentations
 New slide tasks require generateSlides with six built-in themes and nine layout families. A shared 1280×720 scene generates HTML preview and editable PPTX using the same coordinates, text and shape colors. HTML remains downloadable and shareable. Existing HTML slides retain legacy conversion. Embedded raster assets are supported; arbitrary remote images are not fetched by the native exporter. Font substitution, text wrapping and Office layout behavior can still differ from browsers. No new production dependency or database migration.
