@@ -1003,6 +1003,7 @@ aside .brand { font-size: 22px; font-weight: 750; letter-spacing: -.8px; }
 .stoppedRun button:hover{background:#eeeff8}
 
 .sourceSpace,.sourcePane,.sourcePane > .sourceEditor{flex:1 1 0;min-height:0;min-width:0}
+.sourcePane{height:100%;max-height:100%}
 .sourcePane > .sourceEditor{overscroll-behavior:contain;scrollbar-gutter:stable;overflow:auto;overflow-anchor:none}
 .followCode{white-space:nowrap;font-size:12px;padding:4px 7px}
 .followCode[aria-pressed=true]{background:#eef0ff;color:#4853bb}

@@ -9,7 +9,7 @@ import { reserveRun } from "./budget.js";
 import { limits as policyLimits } from "../config/limits.js";
 import type { Activity } from "@atoms/contracts";
 import {resolveAttachments} from "../agent/context/attachments.js";
-import {conversationTitle,completedTitle} from "../project/title.js";
+import {conversationTitle,summarizeTitle} from "../project/title.js";
 import type {MessageAttachment} from "@atoms/contracts";
 
 export const live = new Map<string, Project>();
@@ -50,7 +50,7 @@ export async function runAction(req:Request,id:string,b:any,res:Response) {
           const firstPrompt=p.history.find(m=>m.role==="user")?.text;
           if(firstPrompt && p.versions.length===0 &&
             [conversationTitle(firstPrompt),firstPrompt.slice(0,26)].includes(p.title))
-            p.title=completedTitle(firstPrompt,p.candidate.html);
+            p.title=await summarizeTitle(p,p.candidate.html,p.candidate.summary);
           p.steps.push("预览启动成功");
           p.candidate.steps = p.steps;
           p.versions.push(p.candidate);
