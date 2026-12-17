@@ -13,9 +13,19 @@ function decodeXml(s:string){
 function xmlText(xml:string,tag:string){return [...xml.matchAll(new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+tag+">","g"))].map(m=>decodeXml(m[1].replace(/<[^>]*>/g,""))).join("");}
 async function zipText(zip:JSZip,name:string,quota:{left:number}){
  const item=zip.file(name);if(!item)return "";
- const stream=item.nodeStream("nodebuffer") as import("node:stream").Readable;const chunks:Buffer[]=[];
- for await(const chunk of stream){const part=Buffer.from(chunk);quota.left-=part.length;if(quota.left<0){stream.destroy();throw Error("Office 文件解压资源超出配额");}chunks.push(part);}
- return Buffer.concat(chunks).toString("utf8");
+ // JSZip returns a legacy readable stream; its internal stream helper supports bounded consumption.
+ const stream=item.internalStream("nodebuffer");const chunks:Buffer[]=[];
+ return new Promise<string>((resolve,reject)=>{
+  let done=false;
+  stream.on("data",(chunk:Uint8Array)=>{
+   if(done)return;
+   const part=Buffer.from(chunk);quota.left-=part.length;
+   if(quota.left<0){done=true;stream.pause();reject(Error("Office 文件解压资源超出配额"));return;}
+   chunks.push(part);
+  }).on("error",(error:Error)=>{if(!done){done=true;reject(error);}})
+    .on("end",()=>{if(!done){done=true;resolve(Buffer.concat(chunks).toString("utf8"));}});
+  stream.resume();
+ });
 }
 export async function localExtract(name:string,bytes:Buffer):Promise<string|undefined>{
  const ext=extension(name);

@@ -37,7 +37,7 @@ export function createEngineerTools(p:Project,base:Project["candidate"],assets:A
  function activeTools(stepNumber:number):Name[] {
   const names:Name[]=["generateHtml"];
   if(p.task?.id==="slides"||base?.format==="pptx"||(!p.task&&!repair))names.push("generateSlides");
-  if(artifact.canPatchDraft||(base&&artifact.writes===0))names.push("patchHtml");
+  if(!base?.deck&&(artifact.canPatchDraft||(base&&artifact.writes===0)))names.push("patchHtml");
   if(repair||artifact.writes>0||stepNumber>=Math.max(0,policy.maxSteps-policy.maxWrites))return names;
   if(base||p.history.filter(m=>m.role==="assistant").length<2)names.push("askUser");
   if(research.searches<policy.maxSearches)names.push("searchWeb","searchImages");

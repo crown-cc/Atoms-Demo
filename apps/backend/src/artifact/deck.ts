@@ -1,7 +1,7 @@
 import {z} from "zod";
 import type {DeckSpec,DeckSlide,DeckTheme,Asset} from "@atoms/contracts";
 import {parseFragment} from "parse5";
-import {embeddedImage,contain} from "./office-content.js";
+import {embeddedImage} from "./office-content.js";
 export const themes={
  business:{name:"商务简约",bg:"F7F9FC",fg:"193451",accent:"235F9B",surface:"E5EDF7"},
  dark:{name:"科技深色",bg:"111C2C",fg:"ECF4FF",accent:"79D4F1",surface:"23334A"},

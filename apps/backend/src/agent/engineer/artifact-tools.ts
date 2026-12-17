@@ -20,7 +20,7 @@ export function applyExactPatch(html:string, edits:{before:string;after:string}[
 }
 export function createArtifactTools(p:Project, base:Version|undefined, assets:Asset[], step:(s:string)=>void) {
   let failure="", writes=0;
-  let failedDraft: {html:string;format:ArtifactFormat}|undefined;
+  let failedDraft: {html:string;format:ArtifactFormat;deck?:DeckSpec}|undefined;
   const policy=limits();
   const generateHtml=tool({
         onInputStart() {
@@ -64,9 +64,9 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
                 : e instanceof Error
                   ? e.message
                   : "网页格式异常";
-            failedDraft=/<\/html>\s*$/i.test(html)?{html,format}:undefined;
+            failedDraft=/<\/html>\s*$/i.test(html)?{html,format,...(deck?{deck}:{})}:undefined;
             // The unverified draft is private recovery data, never a published version.
-            if(failedDraft||!p.failedDraft)p.failedDraft={version:{html,format,summary,assets:[...assets],parent:p.baseIndex},issue:failure,failedAt:new Date().toISOString()};
+            if(failedDraft||!p.failedDraft)p.failedDraft={version:{html,format,summary,assets:[...assets],parent:p.baseIndex,...(deck?{deck}:{})},issue:failure,failedAt:new Date().toISOString()};
             step("校验未通过 · " + failure.slice(0, 160));
             if (++writes < policy.maxWrites) step("正在修复 " + writes + "/" + (policy.maxWrites-1));
             return "请保留原有内容并修正：" + failure+(failedDraft?"。优先调用 patchHtml 对刚才失败的草稿进行精准修复，勿重复输出全文。":"。重新生成精简且完整的 HTML。");
@@ -79,6 +79,7 @@ export function createArtifactTools(p:Project, base:Version|undefined, assets:As
     execute:async ({summary,edits})=>{
       const source=failedDraft??base;
       if(!source || p.question || p.candidate) return "没有可修改的基准版本";
+      if(source.deck)return "请使用 generateSlides 修改结构化演示文稿，避免 HTML 与 PPTX 不一致";
       try{return await commit(applyExactPatch(source.html,edits),summary,source.format)}
       catch(e){failure=e instanceof Error?e.message:"补丁失败";writes++;return failure}
     }

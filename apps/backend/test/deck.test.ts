@@ -31,3 +31,11 @@ test("structured deck retains metadata, selected theme and compact context",asyn
  const current=contextFor(p,p.candidate).current;
  assert.ok(current&&"deck" in current);assert.ok(current&&!("html" in current));
 });
+
+test("structured versions cannot be patched as unrelated HTML",async()=>{
+ const p:Project={id:"deck",title:"Deck",history:[],versions:[],steps:[],status:"running"};
+ const base={deck:spec,html:deckHtml(spec),assets:[],summary:"",format:"pptx" as const};
+ const tools=createArtifactTools(p,base,[],()=>{});
+ const result=await tools.patchHtml.execute!({summary:"改色",edits:[{before:"F7F9FC",after:"FFFFFF"}]},{toolCallId:"patch",messages:[]});
+ assert.match(String(result),/generateSlides/);assert.equal(p.candidate,undefined);
+});
