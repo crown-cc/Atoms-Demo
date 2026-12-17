@@ -43,7 +43,9 @@ export function resolveTask(value: unknown): Task | undefined {
     throw Error("未知分类");
   const preset = presets.find((t) => t.id === value.id);
   if (!preset) throw Error("未知分类");
-  return { id: preset.id, name: preset.name };
+  const theme="deckTheme" in value?value.deckTheme:undefined;
+  if(theme!==undefined&&(preset.id!=="slides"||typeof theme!=="string"||!["business","dark","editorial","minimal","creative","academic"].includes(theme)))throw Error("未知幻灯片主题");
+  return { id: preset.id, name: preset.name, ...(theme?{deckTheme:theme as NonNullable<Task["deckTheme"]>}: {}) };
 }
 const instructions: Record<Task["id"], string> = {
   research:
@@ -51,7 +53,7 @@ const instructions: Record<Task["id"], string> = {
   document:
     "输出可打印的文档，用语义化标题、段落和列表组织内容，系统会导出 DOCX。需要表格时使用静态 HTML table，直接包含表头及数据行，每行列数一致，禁止合并单元格。没有数据时先询问或标注示例。首张可独立导出的数据表由系统生成 CSV。",
   slides:
-    "按指定页数或页数范围生成幻灯片；范围内任意页数均可，默认 5 页、16:9，每页一个静态 section data-slide 元素，含 h2 标题和可编辑文本正文。系统会生成可下载的 PPTX，请勿自行实现导出。使用 CSS aspect-ratio 匹配画幅。显示页码，提供上一页、下一页按钮与键盘方向键。",
+    "必须使用 generateSlides 生成结构化幻灯片，主题由用户指定或 AI 选择；按指定页数或页数范围生成幻灯片；范围内任意页数均可，默认 5 页、16:9，系统统一生成翻页预览和可编辑 PPTX，只提交 deck。",
   web: "围绕主要操作实现完整交互，覆盖空状态、成功反馈和刷新后的状态。",
   game: "根据玩法实现可玩的原创小游戏，显示规则、计分、结束反馈和重新开始按钮。兼顾触屏和键盘，暂停或重开时回收旧计时器。",
 };

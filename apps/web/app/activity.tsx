@@ -7,8 +7,8 @@ import { ReasoningText } from "./reasoning-text";
 const tools:Record<string,{title:string;icon:typeof Search}> = {
  searchWeb:{title:"联网检索",icon:Search},searchImages:{title:"搜索配图",icon:ImageIcon},
  askUser:{title:"需求澄清",icon:MessageCircleQuestion},submitPlan:{title:"制定应用方案",icon:ListChecks},
- generateHtml:{title:"生成应用文件",icon:FileCode2},patchHtml:{title:"修改应用文件",icon:FileCode2},
- loadSkill:{title:"加载专业技能",icon:BookOpen},getIcons:{title:"获取图标",icon:Shapes},getCurrentTime:{title:"获取当前时间",icon:Clock3},
+ generateHtml:{title:"生成应用文件",icon:FileCode2},generateSlides:{title:"生成幻灯片",icon:FileCode2},patchHtml:{title:"修改应用文件",icon:FileCode2},
+ loadSkill:{title:"加载专业技能",icon:BookOpen},readAttachment:{title:"读取附件",icon:BookOpen},getIcons:{title:"获取图标",icon:Shapes},getCurrentTime:{title:"获取当前时间",icon:Clock3},
  preview:{title:"检查应用预览",icon:CheckCircle2},model:{title:"模型执行",icon:Clock3},modelStep:{title:"模型回合",icon:Clock3},reasoning:{title:"模型推理",icon:Clock3},modelNote:{title:"执行说明",icon:MessageCircleQuestion},
 };
 export function activityLabel(a:Activity){if(a.tool==="model")return a.role==="product"?"分析需求与规划":"构建与迭代应用";return tools[a.tool]?.title??a.tool;}
@@ -34,6 +34,7 @@ function short(a:Activity) {
  if(a.tool==="modelNote"&&typeof a.result==="string")return a.result;
  if((a.tool==="searchWeb"||a.tool==="searchImages")&&typeof input?.query==="string")return input.query+(Array.isArray(input.additionalQueries)&&input.additionalQueries.length?" 等 "+(input.additionalQueries.length+1)+" 项":"")+(a.status==="failed"&&typeof a.result==="string"?" · "+a.result:a.summary?" · "+a.summary:"");
  if(a.tool==="submitPlan"&&typeof input?.goal==="string")return input.goal+(a.status==="completed"?" · 已保存":"");
+ if(a.tool==="readAttachment"&&typeof result?.name==="string")return result.name+" · "+String(result.offset??0)+" 起"+(result.nextOffset===null?" · 已读至末尾":"");
  if(a.tool==="loadSkill"&&Array.isArray(result?.loaded))return result.loaded.join(" · ");
  if(a.tool==="getIcons"&&Array.isArray(result?.icons))return result.icons.length+" 个图标";
  if(a.tool==="getCurrentTime"&&typeof result?.date==="string")return result.date+" "+String(result.time??"")+" "+String(result.timeZone??"");

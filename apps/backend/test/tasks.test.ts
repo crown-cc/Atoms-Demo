@@ -118,3 +118,34 @@ test("slide clarification page ranges accept all valid counts and reject only ou
  assert.throws(()=>inspectArtifact(task,html(10),[],[],"做 10–12 页\n改为 8 页"),/要求 8 页，实际 10 页/);
  assert.throws(()=>inspectArtifact(task,"<script>void 0</script>",[],[],"10–12 页"),/未检测到幻灯片/);
 });
+
+import {embeddedImage,contain,fontPoints,hexColor} from "../src/artifact/office-content.js";
+import {parseFragment} from "parse5";
+test("Office exports preserve inline raster images and explicit slide colors",async()=>{
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4f0AAAAASUVORK5CYII=";
+ const img='<img src="data:image/png;base64,'+png+'" alt="图例">';
+ const el=parseFragment(img).childNodes[0];
+ assert.ok("tagName" in el);
+ const image=embeddedImage(el)!;
+ assert.equal(image.width,1);assert.equal(image.height,1);
+ assert.deepEqual(contain(image,4,2),{width:2,height:2});
+ assert.equal(hexColor("#abc"),"AABBCC");assert.equal(fontPoints("20px"),15);
+ const html='<section data-slide style="background:#123456;color:#fff"><h2>图文</h2><p>可编辑正文</p>'+img+'</section>';
+ const slide=extractSlides(html)[0];assert.equal(slide.background,"123456");assert.equal(slide.foreground,"FFFFFF");
+ assert.equal(slide.images?.length,1);assert.deepEqual(slide.lines,["可编辑正文"]);
+ const ppt=await powerpoint(html);assert.ok(ppt.includes(Buffer.from("ppt/media/")));
+ const doc=await wordDocument('<h1>报告</h1><div><span>完整</span><strong>段落</strong></div><p style="text-align:center">'+img+'</p>');
+ assert.ok(doc.includes(Buffer.from("word/media/")));
+ const external=extractSlides('<section data-slide><h2>图文</h2><img src="https://example.test/a.png" alt="示意"></section>')[0];
+ assert.equal(external.images,undefined);assert.ok(external.lines.some(line=>line.includes("示意")));
+});
+
+import {officeHtml} from "../src/artifact/office-content.js";
+test("Office export resolves embedded preview asset IDs without network access",async()=>{
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4f0AAAAASUVORK5CYII=";
+ const v={html:'<section data-slide><h2>图片</h2><img data-asset-id="upload-photo" alt="产品"></section>',summary:"test",assets:[{id:"upload-photo",title:"产品",url:"",image:"data:image/png;base64,"+png}]};
+ const html=officeHtml(v);
+ assert.equal(extractSlides(html)[0].images?.length,1);
+ assert.ok((await powerpoint(html)).includes(Buffer.from("ppt/media/")));
+ assert.ok((await wordDocument(html)).includes(Buffer.from("word/media/")));
+});

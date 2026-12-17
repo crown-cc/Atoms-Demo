@@ -36,7 +36,7 @@ export function checkUI(n: any, assets: Asset[]) {
 }
 // Trusted, bundled Markdown only: no arbitrary paths, uploads or executable skills.
 export const skillCatalog = [
-  {id:"ui",name:"UI 基础规范",description:"单文件 HTML、响应式、图片与交互基础规则",required:true},
+  {id:"ui",name:"UI 基础规范",description:"多文件网页工程、响应式、图片与交互基础规则",required:true},
   {id:"frontend-design",name:"Frontend Design",description:"视觉方向、排版、构图、组件细节与品牌表现",required:false},
   {id:"ui-ux",name:"UI / UX Design Knowledge",description:"设计令牌、配色、信息密度、布局与反馈模式",required:false},
   {id:"web-guidelines",name:"Web Interface Guidelines",description:"表单、键盘、移动端、无障碍与状态验收",required:false},

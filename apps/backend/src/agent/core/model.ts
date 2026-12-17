@@ -2,11 +2,12 @@ import { createDeepSeek } from "@ai-sdk/deepseek";
 import type { Project } from "@atoms/contracts";
 
 export function modelOptions(project: Project) {
-  const enabled = !!project.effort && project.effort !== "off";
+  const effort = project.effort ?? "low";
+  const enabled = effort !== "off";
   const deepseek: Record<string, string | { type: string }> = {
     thinking: { type: enabled ? "enabled" : "disabled" },
   };
-  if (enabled && project.effort) deepseek.reasoningEffort = project.effort;
+  if (enabled) deepseek.reasoningEffort = effort;
 
   return {
     model: createDeepSeek({

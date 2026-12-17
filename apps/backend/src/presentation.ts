@@ -1,6 +1,9 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { createRequire } from "node:module";
 import {exportTheme} from "./artifact/export-theme.js";
+import type {DeckSpec,Asset} from "@atoms/contracts";
+import {scenes,sceneImage,deckFont,lineHeight} from "./artifact/deck.js";
+import {embeddedImage,contain,declarations,hexColor,type OfficeImage} from "./artifact/office-content.js";
 const PptxGenJS: typeof import("pptxgenjs").default = createRequire(
   import.meta.url,
 )("pptxgenjs");
@@ -26,7 +29,8 @@ function textOf(n: Node, omit?: Node): string {
       )
     )
       return "";
-    if (n.tagName === "img") return attr(n, "alt") || "";
+    if (n.tagName === "img") return embeddedImage(n) ? "" : (attr(n, "alt") ? "[配图] "+attr(n,"alt") : "");
+    if(n.tagName==="td"||n.tagName==="th")return n.childNodes.map(c=>textOf(c,omit)).join("")+" | ";
     if (n.tagName === "br") return "\n";
   }
   const body = n.childNodes.map((c) => textOf(c, omit)).join("");
@@ -35,7 +39,7 @@ function textOf(n: Node, omit?: Node): string {
     ? "\n" + body + "\n"
     : body;
 }
-type SlideContent={title:string;lines:string[];layout?:"cover"|"two-column";columns?:string[]};
+type SlideContent={title:string;lines:string[];layout?:"cover"|"two-column";columns?:string[];images?:OfficeImage[];background?:string;foreground?:string};
 export function extractSlides(html: string):SlideContent[] {
   const root = parse(html);
   let nodes = elements(root, (n) => attr(n, "data-slide") !== undefined);
@@ -63,7 +67,11 @@ export function extractSlides(html: string):SlideContent[] {
     const normalize=(value:string)=>value.replace(/\s+/g," ").trim();
     // Do not lose text that sits outside the explicit column containers.
     const complete=columns.length===2&&normalize(columns.join(" "))===normalize(lines.join(" "));
-    return {title,lines,...(layout==="cover"?{layout:"cover" as const}:layout==="two-column"&&complete?{layout:"two-column" as const,columns}:{})};
+    const images=elements(node,n=>n.tagName==="img").flatMap(n=>{const image=embeddedImage(n);return image?[image]:[]});
+    const style=declarations(attr(node,"style"));
+    const background=hexColor(style.get("background-color")??style.get("background"));
+    const foreground=hexColor(style.get("color"));
+    return {title,lines,...(layout==="cover"?{layout:"cover" as const}:layout==="two-column"&&complete?{layout:"two-column" as const,columns}:{}),...(images.length?{images}:{}),...(background?{background}:{}),...(foreground?{foreground}:{})};
   });
 }
 export async function powerpoint(html: string) {
@@ -75,12 +83,14 @@ export async function powerpoint(html: string) {
   deck.title = pages[0].title;
   const width = 13.333;
   const theme=exportTheme(html);
-  pages.forEach(({ title, lines, layout, columns }, index) => {
+  pages.forEach(({ title, lines, layout, columns,images,background,foreground }, index) => {
     const page = deck.addSlide();
-    const fg=theme.foreground, accent=theme.accent;
-    page.background={color:theme.background};
+    const local=exportTheme('<meta name="forma:theme-background" content="#'+(background??theme.background)+'"><meta name="forma:theme-foreground" content="#'+(foreground??theme.foreground)+'"><meta name="forma:theme-accent" content="#'+theme.accent+'">');
+    const fg=local.foreground, accent=local.accent;
+    page.background={color:local.background};
     const cover=layout==="cover";
-    const twoColumns=layout==="two-column"&&columns?.length===2;
+    const hasImages=!!images?.length;
+    const twoColumns=!hasImages&&layout==="two-column"&&columns?.length===2;
     const base = {
       fontFace: "Microsoft YaHei",
       lang: "zh-CN",
@@ -130,9 +140,14 @@ export async function powerpoint(html: string) {
       }));
     }else{
       page.addText(body,{
-        ...base,x:0.8,y:cover?3.5:2.77,w:11.7,h:cover?2.9:3.92,valign:"top",
+        ...base,x:0.8,y:cover?3.5:2.77,w:hasImages?5.4:11.7,h:cover?2.9:3.92,valign:"top",
         fontSize:lines.length>8||body.length>200?15:19,paraSpaceAfter:6,color:fg
       });
+    }
+    if(images?.length){
+      const cols=images.length>1?2:1,rows=Math.ceil(images.length/cols),areaH=cover?2.9:3.92,areaY=cover?3.5:2.77;
+      const cellW=6.1/cols,cellH=areaH/rows;
+      images.forEach((image,i)=>{const size=contain(image,Math.max(.01,cellW-.1),Math.max(.01,cellH-.1));page.addImage({data:image.uri,x:6.45+(i%cols)*cellW+(cellW-size.width)/2,y:areaY+Math.floor(i/cols)*cellH+(cellH-size.height)/2,w:size.width,h:size.height,altText:image.alt});});
     }
     page.addText(index + 1 + " / " + pages.length, {
       ...base,
@@ -151,4 +166,23 @@ export async function powerpoint(html: string) {
       compression: true,
     })) as Uint8Array,
   );
+}
+
+export async function powerpointDeck(spec:DeckSpec,assets:Asset[]){
+ const deck=new PptxGenJS();deck.layout="LAYOUT_WIDE";deck.author="Forma";deck.title=spec.title;
+ const scale=96;
+ for(const scene of scenes(spec,assets)){
+  const slide=deck.addSlide();slide.background={color:scene.background};
+  for(const el of scene.elements){
+   const box={x:el.x/scale,y:el.y/scale,w:el.w/scale,h:el.h/scale};
+   if(el.kind==="rect")slide.addShape(deck.ShapeType.rect,{...box,fill:{color:el.color},line:{transparency:100}});
+   else if(el.kind==="text")slide.addText(el.text,{...box,fontFace:deckFont,lang:"zh-CN",fontSize:el.size*.75,color:el.color,bold:el.bold,align:el.align??"left",valign:"top",margin:0,wrap:false,lineSpacing:el.size*.75*lineHeight,paraSpaceBefore:0,paraSpaceAfter:0});
+   else{
+    const image=sceneImage(el.id,assets);
+    if(image){const size=contain(image,box.w,box.h);slide.addImage({data:image.uri,x:box.x+(box.w-size.width)/2,y:box.y+(box.h-size.height)/2,w:size.width,h:size.height,altText:el.alt});}
+    else slide.addText(el.alt||"配图暂不可用",{...box,color:"777777",fontSize:16,align:"center",valign:"middle"});
+   }
+  }
+ }
+ return Buffer.from(await deck.write({outputType:"nodebuffer",compression:true}) as Uint8Array);
 }

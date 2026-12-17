@@ -27,6 +27,8 @@ services:
     environment:
       DATABASE_URL: postgres://atoms:${POSTGRES_PASSWORD:?}@db:5432/atoms
       PORT: 3090
+      ATTACHMENT_LOCAL_DIR: /var/lib/forma/attachments
+    volumes: [attachments:/var/lib/forma/attachments]
     depends_on:
       db: {condition: service_healthy}
   web:
@@ -44,4 +46,5 @@ services:
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
     depends_on: [web, api]
 volumes:
+  attachments:
   data:

@@ -1,6 +1,7 @@
 export type Task = {
   id: "web" | "game" | "slides" | "document" | "research";
   name: string;
+  deckTheme?:import("./deck.js").DeckTheme;
 };
 export type Preset = Task & {
   examples: string[];
@@ -20,9 +21,13 @@ export type Activity = {
   input?: unknown; result?: unknown; summary?: string;
   reasoningText?: string;
 };
-export type Progress = { draft?: string; summary?: string; results?: Asset[] };
+export type Progress = { workspace?: {files:NonNullable<Version["files"]>; activePath?:string; writing?: {path:string;content:string}}; draft?: string; summary?: string; results?: Asset[] };
 export type ArtifactFormat = "html" | "pptx" | "docx";
+export type {DeckSpec,DeckSlide,DeckTheme} from "./deck.js";
+import type {DeckSpec} from "./deck.js";
 export type Version = {
+  deck?:DeckSpec;
+  files?: {path:string;content:string}[];
   format?: ArtifactFormat;
   filename?: string;
   createdAt?: string;
@@ -36,6 +41,9 @@ export type Version = {
 export type Model = "deepseek-flash" | "deepseek-v4-pro";
 export type Effort = "off" | "low" | "high" | "max";
 export type ProductPlan = { goal:string; features:string[]; design:string; acceptance:string[] };
+export type FailedDraft = { version:Version; issue:string; failedAt:string };
+export type AttachmentRef = {id:string;name:string;mime:string;size:number};
+export type MessageAttachment = AttachmentRef | {name:string;content:string};
 export type Project = {
   plan?: ProductPlan;
   pinned?: boolean;
@@ -44,7 +52,7 @@ export type Project = {
   effort?: Effort;
   id: string;
   title: string;
-  history: { role: string; text: string; attachments?: { name: string; content: string }[]; activity?: Activity[]; version?: number }[];
+  history: { role: string; text: string; attachments?: MessageAttachment[]; activity?: Activity[]; version?: number }[];
   activity?: Activity[];
   versions: Version[];
   question?: string;
@@ -53,6 +61,7 @@ export type Project = {
   progress?: Progress;
   repaired?: boolean;
   candidate?: Version;
+  failedDraft?: FailedDraft;
   status: string;
   run?: string;
   steps: string[];

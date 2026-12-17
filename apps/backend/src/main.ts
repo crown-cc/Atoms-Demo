@@ -10,7 +10,7 @@ const app = await NestFactory.create(AppModule);
 app.use((req: Request, res: Response, next: () => void) => {
   if (
     req.method === "POST" &&
-    (!req.is("application/json") ||
+    (!(req.is("application/json") || (req.is("application/octet-stream") && /^\/api\/projects\/[^/]+\/attachments\/?$/.test(req.path))) ||
       req.headers["sec-fetch-site"] === "cross-site")
   )
     return res.sendStatus(403);
