@@ -57,7 +57,7 @@ export async function build(p:Project, signal:AbortSignal, step:(s:string)=>void
       return {activeTools};
     },
     toolChoice:"auto",
-    stopWhen:[isStepCount(p.task?.id==="slides"||p.task?.id==="document"?policy.maxSteps:Math.max(policy.maxSteps,18)),({steps})=>steps.at(-1)?.finishReason==="length",()=>!!(p.question||p.candidate||engineer.writes>=policy.maxWrites)]
+    stopWhen:[isStepCount(policy.maxSteps),({steps})=>steps.at(-1)?.finishReason==="length",()=>!!(p.question||p.candidate||engineer.writes>=policy.maxWrites)]
   });
   step("工程 Agent · 正在构建应用");
   const request={abortSignal:signal,prompt:JSON.stringify(contextFor(p,base))};

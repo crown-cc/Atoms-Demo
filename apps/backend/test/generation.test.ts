@@ -37,7 +37,7 @@ test("a failed complete draft can be repaired by patching, without regenerating 
 import {createResearchTools} from "../src/agent/research/research-tools.js";
 test("independent queries run concurrently under the existing query budget",async t=>{
  const original={...process.env};
- Object.assign(process.env,{SEARCH_API_KEY:"fixture",SEARCH_PROVIDER:"bocha",SEARCH_URL:"https://search.example.test",AGENT_MAX_SEARCH_CALLS:"4"});
+ Object.assign(process.env,{SEARCH_API_KEY:"fixture",SEARCH_URL:"https://search.example.test"});
  let inflight=0,peak=0,calls=0;
  t.mock.method(globalThis,"fetch",async(_url:string,init:RequestInit)=>{
   calls++;inflight++;peak=Math.max(peak,inflight);
@@ -47,10 +47,10 @@ test("independent queries run concurrently under the existing query budget",asyn
  });
  try{
   const research=createResearchTools([],new AbortController().signal,()=>{});
-  const result=await research.searchWeb.execute!({query:"a",additionalQueries:["b","c","d","e"]},{toolCallId:"batch",messages:[]});
-  assert.ok(Array.isArray(result));assert.equal(result.length,4);assert.equal(calls,4);assert.equal(peak,4);
-  await research.searchWeb.execute!({query:"a"},{toolCallId:"cached",messages:[]});assert.equal(calls,4);
- }finally{for(const k of ["SEARCH_API_KEY","SEARCH_PROVIDER","SEARCH_URL","AGENT_MAX_SEARCH_CALLS"]){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}}
+  const result=await research.searchWeb.execute!({query:"a",additionalQueries:["b","c","d","e","f","g","h","i"]},{toolCallId:"batch",messages:[]});
+  assert.ok(Array.isArray(result));assert.equal(result.length,8);assert.equal(calls,8);assert.equal(peak,8);
+  await research.searchWeb.execute!({query:"a"},{toolCallId:"cached",messages:[]});assert.equal(calls,8);
+ }finally{for(const k of ["SEARCH_API_KEY","SEARCH_URL"]){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}}
 });
 
 test("HTML normalization accepts harmless optional wrappers, trailing comments and script data",()=>{

@@ -2,4 +2,5 @@ FROM public.ecr.aws/docker/library/node:22.14.0-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=4000 NEXT_TELEMETRY_DISABLED=1
 COPY . .
+RUN mkdir -p /var/lib/forma/attachments && chown node:node /var/lib/forma/attachments
 USER node

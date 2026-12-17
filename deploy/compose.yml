@@ -5,6 +5,9 @@ services:
   api:
     build: {context: .., target: api}
     env_file: ../apps/backend/.env
+    environment:
+      ATTACHMENT_LOCAL_DIR: /var/lib/forma/attachments
+    volumes: [attachments:/var/lib/forma/attachments]
     restart: unless-stopped
   gateway:
     image: caddy:2-alpine
@@ -14,4 +17,5 @@ services:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
     restart: unless-stopped
 volumes:
+  attachments:
   certs:
